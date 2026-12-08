@@ -1,0 +1,17 @@
+/node_modules/
+/.next/
+/.vercel/
+/.blog-data/
+/.env*
+!/.env.example
+*.tsbuildinfo
+/playwright-report/
+/test-results/
+/next-env.d.ts
+/out/
+/coverage/
+*.log
+*.pem
+*.key
+.DS_Store
+Thumbs.db

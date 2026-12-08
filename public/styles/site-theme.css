@@ -1,0 +1,28 @@
+@font-face {
+  font-family: "LXGW WenKai";
+  src: url("/assets/siji-wenkai.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #f0f4ec;
+  --ink: #283c2f;
+  --muted: #526356;
+  --accent: #3b6149;
+  --yellow: #b59049;
+  --surface: #e9efe5;
+  --surface-hover: #e1ebdd;
+  --surface-active: #d9e5d5;
+  --line: #ced9cc;
+  --content-width: 820px;
+  --writing: "LXGW WenKai", "Kaiti SC", KaiTi, serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 兼容旧代码中的 --green 变量 */
+:root {
+  --green: var(--accent);
+}
