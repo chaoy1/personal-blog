@@ -33,7 +33,7 @@ export async function readSmallJson(request:Request) {
 }
 export type Upload={filename:string;size:number;target:'articles'|'about';id:string|null;path:string;expectedVersion:string|null};
 function mac(payload:string) {
- return createHmac('sha256',process.env.ADMIN_PASSWORD!).update('siji-upload-v1.'+payload).digest('base64url');
+ return createHmac('sha256',process.env.ADMIN_PASSWORD!).update('zhishi-upload-v1.'+payload).digest('base64url');
 }
 export function signUpload(upload:Upload) {
  const payload=Buffer.from(JSON.stringify({upload,exp:Date.now()+30*60_000})).toString('base64url');

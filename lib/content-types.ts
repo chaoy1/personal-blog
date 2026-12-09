@@ -6,6 +6,7 @@ export type Post = {
 };
 export type Profile = { title: string; excerpt: string; html?: string; markdown: string; updatedAt?: string };
 export type PostSummary = Pick<Post,'id'|'title'|'date'|'updatedAt'>;
+export type ManagedPost = PostSummary & { archivedAt: string | null };
 export const articlePath = (id: string) => '/articles/' + encodeURIComponent(id);
 export const displayDate = (date: string) => date.replaceAll('-', '.');
 export const sectionId = (text: string, index: number) => {

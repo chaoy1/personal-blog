@@ -2,7 +2,7 @@ import { AboutLogin } from '@/components/admin-login';
 import { PublicShell } from '@/components/public-shell';
 import { getProfile, profileCopy } from '@/lib/content';
 export const dynamic='force-dynamic';
-export const metadata={title:'关于',description:'关于 Zhouc 和个人博客思迹。'};
+export const metadata={title:'关于',description:'关于 Zhouc 和个人博客知世。'};
 export default async function About() {
  const profile=await getProfile();
  return <PublicShell current="/about" stylesheet="/styles/about.css" footer={<>© 2024–2026 <AboutLogin /></>}>

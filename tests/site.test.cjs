@@ -35,6 +35,8 @@ test('public pages retain template navigation, imagery and responsive layout',as
    await page.setViewportSize({width,height:900});
    for(const url of ['/','/articles','/about','/articles/design-system']){
     const response=await page.goto(base+url);assert.equal(response.status(),200,url+' '+await response.text().then(t=>t.slice(0,100)));
+    assert.match(await page.title(),/知世/);
+    await page.getByRole('link',{name:'知世首页'}).waitFor();
     await page.evaluate(()=>document.fonts.ready);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),url+' fits '+width+'px');
     await page.locator('a.skip-link').focus();await page.keyboard.press('Enter');
@@ -76,23 +78,52 @@ test('admin authentication, direct upload, publish, download and update persist 
   await page.getByLabel('后台密码').fill('wrong');await page.getByRole('button',{name:'进入',exact:true}).click();await page.getByRole('alert').waitFor();
   await page.getByLabel('后台密码').fill(password);await page.getByRole('button',{name:'进入',exact:true}).click();await page.getByRole('heading',{name:'内容管理',exact:true}).waitFor();
   assert.equal(await page.locator('#post-records li').count(),5);
-  const cookie=(await context.cookies()).find(item=>item.name==='siji_admin');assert.ok(cookie.httpOnly);assert.equal(cookie.sameSite,'Strict');
-  await page.getByLabel('搜索已发布文章').fill('设计');assert.equal(await page.locator('#post-records li').count(),1);await page.getByLabel('搜索已发布文章').fill('');
+  const cookie=(await context.cookies()).find(item=>item.name==='zhishi_admin');assert.ok(cookie.httpOnly);assert.equal(cookie.sameSite,'Strict');
+  await page.getByLabel('搜索文章').fill('设计');assert.equal(await page.locator('#post-records li').count(),1);await page.getByLabel('搜索文章').fill('');
+  await page.getByRole('button',{name:'上传新文章'}).click();
   const source='---\ntitle: 测试上传笔记\ndate: 2026-12-08\n---\n\n# 测试上传笔记\n\n## 一段文字\n\n这是**新文章**。\n\n<script>window.bad=true</script>';
   await page.getByLabel('Markdown 文件').setInputFiles({name:'笔记.md',mimeType:'text/markdown',buffer:Buffer.from(source)});
   await page.getByRole('button',{name:'发布文章',exact:true}).click();await page.getByText('文章已发布',{exact:true}).waitFor();
   const view=page.getByRole('link',{name:'查看文章',exact:true});const href=await view.getAttribute('href');
-  assert.equal(await page.locator('#post-records li').count(),6);assert.equal(fixture.stats.writes,1);
+  assert.equal(fixture.stats.writes,1);
   await view.click();await page.getByRole('heading',{name:'测试上传笔记',exact:true}).waitFor();assert.equal(await page.locator('.article-content strong').textContent(),'新文章');assert.equal(await page.evaluate(()=>window.bad),undefined);
   await page.goto(base+'/admin');const record=page.locator('#post-records li').filter({hasText:'测试上传笔记'});
   const download=await context.request.get(base+await record.getByRole('link',{name:'下载 .md'}).getAttribute('href'));assert.equal(download.status(),200);assert.match(await download.text(),/测试上传笔记/);
   await record.getByRole('button',{name:'更新',exact:true}).click();await page.getByLabel('Markdown 文件').setInputFiles({name:'更新.md',mimeType:'text/markdown',buffer:Buffer.from('# 更新后的笔记\n\n## 继续\n\n内容已更新。')});
   await page.getByRole('button',{name:'更新文章',exact:true}).click();await page.getByText('文章已更新',{exact:true}).waitFor();
-  assert.equal(await page.locator('#post-records li').count(),6);assert.equal(await page.getByRole('link',{name:'查看文章',exact:true}).getAttribute('href'),href);
-  await page.getByRole('radio',{name:'个人介绍',exact:true}).check();await page.getByLabel('Markdown 文件').setInputFiles({name:'关于.md',mimeType:'text/markdown',buffer:Buffer.from('# 新的个人介绍\n\n这是**自我介绍**。')});
+  assert.equal(await page.getByRole('link',{name:'查看文章',exact:true}).getAttribute('href'),href);
+  await page.getByRole('button',{name:'关于页面',exact:true}).click();await page.getByLabel('Markdown 文件').setInputFiles({name:'关于.md',mimeType:'text/markdown',buffer:Buffer.from('# 新的个人介绍\n\n这是**自我介绍**。')});
   await page.getByRole('button',{name:'更新介绍',exact:true}).click();await page.getByText('介绍已更新',{exact:true}).waitFor();await page.getByRole('link',{name:'查看介绍',exact:true}).click();
   await page.getByRole('heading',{name:'新的个人介绍',exact:true}).waitFor();assert.equal(await page.locator('.about-copy strong').textContent(),'自我介绍');
   await page.goto(base+'/admin');await page.getByRole('button',{name:'退出',exact:true}).click();await page.waitForURL('**/about');assert.equal((await context.request.get(base+'/api/admin/inventory')).status(),401);
+ }finally{await context.close();}
+});
+
+test('archive and restore keep the Markdown and toggle visibility in public routes',async()=>{
+ const context=await browser.newContext({viewport:{width:390,height:900}});
+ const page=await context.newPage();
+ try{
+  await login(page);
+  await page.getByLabel('搜索文章').fill('design-system');
+  const row=page.locator('#post-records li');
+  await row.getByRole('button',{name:'下架',exact:true}).click();
+  await page.getByRole('button',{name:'确认下架'}).click();
+  await page.getByText('文章已下架',{exact:true}).waitFor();
+  const article='/articles/design-system';
+  assert.equal((await context.request.get(base+article)).status(),404);
+  for(const route of ['/','/articles','/sitemap.xml']){
+   assert.ok(!(await (await context.request.get(base+route)).text()).includes(article),route);
+  }
+  await page.reload();
+  await page.getByLabel('发布状态').selectOption('archived');
+  assert.equal(await row.count(),1);
+  const markdown=await context.request.get(base+await row.getByRole('link',{name:'下载 .md'}).getAttribute('href'));
+  assert.equal(markdown.status(),200);
+  assert.match(await markdown.text(),/设计系统的真正意义/);
+  await row.getByRole('button',{name:'恢复发布'}).click();
+  await page.getByText('文章已恢复发布').waitFor();
+  assert.equal((await context.request.get(base+article)).status(),200);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }finally{await context.close();}
 });
 
@@ -118,7 +149,7 @@ test('stale edit conflicts and unavailable database never report successful publ
 });
 
 test('login attempts are limited durably across independent browser contexts',async()=>{
- await fixture.db.exec('delete from siji_login_limits');
+ await fixture.db.exec('delete from zhishi_login_limits');
  for(let i=0;i<10;i++){
   const context=await browser.newContext();
   try{const response=await context.request.post(base+'/api/admin/session',{headers:{origin:base},data:{password:'wrong'}});assert.equal(response.status(),401);}finally{await context.close();}
@@ -127,7 +158,7 @@ test('login attempts are limited durably across independent browser contexts',as
  try{
   const response=await context.request.post(base+'/api/admin/session',{headers:{origin:base},data:{password}});
   assert.equal(response.status(),429);assert.equal(response.headers()['retry-after'],'600');
-  await fixture.db.exec("update siji_login_limits set window_start=now()-interval '11 minutes'");
+  await fixture.db.exec("update zhishi_login_limits set window_start=now()-interval '11 minutes'");
   const retry=await context.request.post(base+'/api/admin/session',{headers:{origin:base},data:{password}});assert.equal(retry.status(),200);
  }finally{await context.close();}
 });
@@ -135,11 +166,11 @@ test('login attempts are limited durably across independent browser contexts',as
 test('archive paginates persisted records and clamps out-of-range pages',async()=>{
  const context=await browser.newContext();const page=await context.newPage();
  try{
-  for(let i=0;i<17;i++)await fixture.db.query("insert into siji_posts(slug,title,published_on,markdown) values($1,$2,'2024-01-01','text')",['pagination-'+i,'分页测试 '+i]);
-  const total=(await fixture.db.query('select count(*)::int as count from siji_posts')).rows[0].count;
+  for(let i=0;i<17;i++)await fixture.db.query("insert into zhishi_posts(slug,title,published_on,markdown) values($1,$2,'2024-01-01','text')",['pagination-'+i,'分页测试 '+i]);
+  const total=(await fixture.db.query('select count(*)::int as count from zhishi_posts')).rows[0].count;
   await page.goto(base+'/articles');assert.equal(await page.locator('.archive-card').count(),15);
   await page.getByRole('link',{name:'下一页',exact:true}).click();assert.match(page.url(),/page=2/);assert.equal(await page.locator('.archive-card').count(),total-15);
   assert.equal(await page.locator('.pagination-info').textContent(),'第 2 / 2 页');
   await page.goto(base+'/articles?page=999');assert.match(page.url(),/page=2/);
- }finally{await fixture.db.query("delete from siji_posts where slug like 'pagination-%'");await context.close();}
+ }finally{await fixture.db.query("delete from zhishi_posts where slug like 'pagination-%'");await context.close();}
 });

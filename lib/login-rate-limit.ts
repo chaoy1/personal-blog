@@ -7,7 +7,7 @@ export async function allowLogin(request:Request) {
  const key=createHmac('sha256',process.env.ADMIN_PASSWORD!).update('login:'+ip).digest('hex');
  const db=database();
  if(db){
-  const {data,error}=await db.rpc('siji_check_login_limit',{p_key:key});
+  const {data,error}=await db.rpc('zhishi_check_login_limit',{p_key:key});
   if(error||typeof data!=='boolean')throw new Error('登录次数校验暂不可用');
   return data;
  }

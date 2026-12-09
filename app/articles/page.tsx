@@ -4,7 +4,7 @@ import { listPosts } from '@/lib/content';
 import { articlePath, displayDate } from '@/lib/content-types';
 import type { PostSummary } from '@/lib/content-types';
 export const dynamic='force-dynamic';
-export const metadata={title:'全部文章',description:'思迹的全部文章，按日期浏览设计、技术、阅读与生活随笔。'};
+export const metadata={title:'全部文章',description:'知世的全部文章，按日期浏览设计、技术、阅读与生活随笔。'};
 const pageSize=15;
 const pageHref=(n:number)=>n===1?'/articles':'/articles?page='+n;
 export default async function Articles({searchParams}:{searchParams:Promise<{page?:string|string[]}>}) {

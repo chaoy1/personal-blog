@@ -4,7 +4,7 @@ const {NEXT_PUBLIC_SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:key}=process.env;
 if (!url||!key) throw new Error('请先配置 .env.local 中的 Supabase 地址和服务端密钥');
 const posts=JSON.parse(await readFile(new URL('../data/seed-posts.json',import.meta.url),'utf8'));
 const db=createClient(url,key,{auth:{persistSession:false}});
-const result=await db.from('siji_posts').upsert(posts.map(post=>({
+const result=await db.from('zhishi_posts').upsert(posts.map(post=>({
  slug:post.id,title:post.title,excerpt:post.excerpt,published_on:post.date,updated_at:post.updatedAt,
  markdown:post.markdown,sections:post.sections,reading_time:post.readingTime,
 })),{onConflict:'slug',ignoreDuplicates:true});

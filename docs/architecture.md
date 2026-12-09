@@ -1,4 +1,4 @@
-# 思迹代码组织
+# 知世代码组织
 
 ## 请求与数据
 
@@ -21,7 +21,7 @@
 
 会话为 HMAC 签名、8 小时有效的 HttpOnly + SameSite=Strict cookie，在 HTTPS 部署设置 Secure。ADMIN_PASSWORD 修改后旧会话和上传凭证立即失效。写接口还校验浏览器 Origin；密钥不传到客户端。登录使用 PostgreSQL 原子计数，每个来源 10 分钟最多尝试 10 次；来源通过 HMAC 散列后保存。限流数据库不可用时不放行登录。本地未配置数据库时仅使用进程内计数。
 
-siji_posts 与 siji_profile 都启用 RLS，对 anon/authenticated 撤销表权限。公开读取由 Next.js 服务端执行，写入也只在登录后的服务端接口执行；私有暂存 Storage 仅通过短期签名授权单个文件直传。
+zhishi_posts 与 zhishi_profile 都启用 RLS，对 anon/authenticated 撤销表权限。公开读取由 Next.js 服务端执行，写入也只在登录后的服务端接口执行；私有暂存 Storage 仅通过短期签名授权单个文件直传。
 
 ## 视觉保持
 

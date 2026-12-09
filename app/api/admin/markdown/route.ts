@@ -9,7 +9,7 @@ export async function GET(request:Request) {
  }else{
   const id=query.get('id')??'';
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id))return respond({error:'文章不存在'},404);
-  const post=await getPost(id);if(!post)return respond({error:'文章不存在'},404);
+  const post=await getPost(id,true);if(!post)return respond({error:'文章不存在'},404);
   title=post.title;markdown=exportPost(post);
  }
  return new Response(markdown,{headers:{

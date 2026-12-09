@@ -3,6 +3,8 @@ const config = {
  poweredByHeader: false,
  devIndicators: false,
  async redirects() { return [
+  {source:'/assets/siji-riverside.jpg',destination:'/assets/riverside.jpg',permanent:true},
+  {source:'/assets/siji-wenkai.ttf',destination:'/assets/wenkai.ttf',permanent:true},
   {source:'/blog-a-refined.html',destination:'/',permanent:true},
   {source:'/articles.html',destination:'/articles',permanent:true},
   {source:'/about.html',destination:'/about',permanent:true},

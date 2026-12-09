@@ -41,7 +41,7 @@ test('private network images are rejected before a request is made',async()=>{
 
 test('stored image recognition requires the exact bucket boundary',async()=>{
  const {isBucketMedia}=await import('../lib/media.mjs');
- const prefix='https://project.example/storage/v1/object/public/siji-blog-media';
+ const prefix='https://project.example/storage/v1/object/public/zhishi-blog-media';
  assert.equal(isBucketMedia(new URL(prefix+'/image.png'),prefix),true);
  assert.equal(isBucketMedia(new URL(prefix+'-other/image.png'),prefix),false);
  assert.equal(isBucketMedia(new URL(prefix.replace('project.example','other.example')+'/image.png'),prefix),false);

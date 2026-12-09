@@ -13,7 +13,7 @@ export function Header({current}:{current?:string}) {
   return ()=>{document.removeEventListener('click',close);document.removeEventListener('keydown',escape);};
  },[open]);
  return <header ref={header}><div>
-  <a className="site-brand" href="/" aria-label="思迹首页"><span className="site-brand-title">思<span>迹</span></span></a>
+  <a className="site-brand" href="/" aria-label="知世首页"><span className="site-brand-title">知<span>世</span></span></a>
   <button ref={toggle} className="nav-toggle" aria-label="切换导航" aria-expanded={open} aria-controls="site-nav" onClick={()=>setOpen(!open)}><span /><span /><span /></button>
   <nav className="site-nav" id="site-nav" aria-label="站点导航" data-open={open}>
    {[['/','首页'],['/articles','全部文章'],['/about','关于']].map(([url,label])=><a key={url} href={url} aria-current={current===url?'page':undefined} onClick={()=>setOpen(false)}>{label}</a>)}

@@ -28,6 +28,6 @@ export default async function Article({params}:Args) {
      {block.caption&&<figcaption>{block.caption}</figcaption>}
     </figure>)}
    </section>)}</div>}
-  <footer className="article-end"><span>写于思迹，留存每一次思考的印迹。</span><a href="/articles">← 返回全部文章</a></footer>
+  <footer className="article-end"><span>写于知世</span><a href="/articles">← 返回全部文章</a></footer>
  </article></main></PublicShell>;
 }

@@ -9,7 +9,7 @@ export async function POST(request:Request) {
   try { input=validateUpload(await readSmallJson(request)); }
   catch(error) { return respond({error:error instanceof Error?error.message:'上传信息有误'},400); }
   const db=database();if(!db)return respond({error:'请先配置 Supabase 并运行建表脚本'},503);
-  const previous=input.target==='about'?await getProfile():input.id?await getPost(input.id):null;
+  const previous=input.target==='about'?await getProfile():input.id?await getPost(input.id,true):null;
   if(input.id&&!previous)return respond({error:'文章不存在，请刷新列表'},404);
   const path=randomUUID()+'/content.md';
   const {data,error}=await db.storage.from(draftsBucket).createSignedUploadUrl(path);

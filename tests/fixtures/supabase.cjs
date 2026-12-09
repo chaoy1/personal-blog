@@ -11,7 +11,7 @@ async function createSupabaseFixture(){
   'create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);'
  );
  await db.exec(await fs.readFile(path.resolve(__dirname,'../../supabase/schema.sql'),'utf8'));
- for(const post of seeds) await db.query('insert into siji_posts (slug,title,excerpt,published_on,updated_at,markdown,sections,reading_time) values ($1,$2,$3,$4,$5,$6,$7,$8)',[post.id,post.title,post.excerpt,post.date,post.updatedAt,post.markdown,JSON.stringify(post.sections),post.readingTime]);
+ for(const post of seeds) await db.query('insert into zhishi_posts (slug,title,excerpt,published_on,updated_at,markdown,sections,reading_time) values ($1,$2,$3,$4,$5,$6,$7,$8)',[post.id,post.title,post.excerpt,post.date,post.updatedAt,post.markdown,JSON.stringify(post.sections),post.readingTime]);
  const objects=new Map();const tickets=new Map();const stats={writes:0};let failWrites=false,base;
  const json=(res,status,data,headers={})=>res.writeHead(status,{'Content-Type':'application/json',...headers}).end(JSON.stringify(data));
  const server=createServer(async(req,res)=>{
@@ -25,15 +25,17 @@ async function createSupabaseFixture(){
    const bytes=Buffer.concat(chunks);
    if(route.startsWith('/rest/v1/')){
     if(req.headers.apikey!=='fixture-service-key')return json(res,401,{message:'missing service key'});
-    if(route==='/rest/v1/rpc/siji_check_login_limit'&&req.method==='POST'){
+    if(route==='/rest/v1/rpc/zhishi_check_login_limit'&&req.method==='POST'){
      const {p_key}=JSON.parse(bytes.toString());
-     const result=await db.query('select public.siji_check_login_limit($1) as allowed',[p_key]);
+     const result=await db.query('select public.zhishi_check_login_limit($1) as allowed',[p_key]);
      return json(res,200,result.rows[0].allowed);
     }
-    const table=route.slice('/rest/v1/'.length);if(!['siji_posts','siji_profile'].includes(table))return json(res,404,{message:'missing table'});
+    const table=route.slice('/rest/v1/'.length);if(!['zhishi_posts','zhishi_profile'].includes(table))return json(res,404,{message:'missing table'});
     const where=[];const parameters=[];
     for(const [key,value]of url.searchParams){
      if(['slug','id','updated_at'].includes(key)&&value.startsWith('eq.')){parameters.push(value.slice(3));where.push(key+'=$'+parameters.length);}
+     if(key==='archived_at'&&value==='is.null')where.push('archived_at is null');
+     if(key==='archived_at'&&value.startsWith('not.is.'))where.push('archived_at is not null');
     }
     const clause=where.length?' where '+where.join(' and '):'';
     if(req.method==='GET'){

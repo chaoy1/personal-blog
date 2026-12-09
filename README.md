@@ -1,6 +1,6 @@
-# 思迹 · 个人博客
+# 知世 · 个人博客
 
-保留原有思迹页面设计，采用参考项目 chaoy1/personal-blog 的部署方式：**Next.js 15 / React 19 / TypeScript + Supabase PostgreSQL / Storage + Vercel**。
+知世沿用原模板的中文字体、河景图片和阅读布局，使用 **Next.js 15 / React 19 / TypeScript + Supabase PostgreSQL / Storage + Vercel**。
 
 ## 已实现
 
@@ -9,11 +9,10 @@
 - 关于页及原有页脚后台入口；也可直接访问 /admin。
 - 管理员密码登录、退出，HttpOnly 签名会话。
 - Markdown 拖放/选择上传，发布文章、原文更新、关于页更新。
-- 标题搜索、原稿下载；并发更新冲突检测，失败时保留上传文件供重试。
+- 后台分为文章管理、上传发布和关于页面。支持搜索、状态筛选、排序、分页、原稿下载和下架后恢复。
+- 正文在本地编辑后上传 Markdown。并发更新会提示冲突，上传失败时可重试。
 - 外部图片归档到 Supabase Storage，正文与下载的 Markdown 使用同一永久地址。
 - 原有旧 HTML 地址自动重定向到新页面；robots.txt 与 sitemap.xml。
-
-颜色、字体、河景图片、布局和卡片样式来自当前最终模板。没有引入 Tailwind 或新的设计系统。
 
 ## 本地运行
 
@@ -49,12 +48,24 @@ npm run dev
 1. 把此目录中的源代码推送到自己的 GitHub 仓库。不要上传 .env.local、node_modules 或 .next。
 2. 在 Vercel 中导入仓库，框架选择自动识别的 Next.js，保留默认构建命令 npm run build。
 3. 在 Project Settings → Environment Variables 设置上述四个变量，Production 和需要的 Preview 环境都要设置。
-4. 确认 Supabase 建表脚本和 npm run seed 已执行，然后部署。
+4. 新项目运行建表脚本和 npm run seed。已有项目按下面的步骤迁移后再切换部署。
 5. 部署后打开首页、文章和 /admin，上传一篇测试 Markdown，再刷新前台检查结果。
 
 如果正式域名是在首次部署后确定的，补填 NEXT_PUBLIC_SITE_URL 后重新部署，以更新 sitemap 和 robots 中的绝对地址。Vercel 云端缺少数据库配置时会明确显示读取错误，避免误把内置样例当作上线内容。
 
 Markdown 最大 32 MB，由浏览器通过短期签名 URL 直接上传到私有 Storage bucket，再以很小的请求触发发布。发布函数最长配置 120 秒；图片处理总时限为 45 秒，每次 Supabase 请求最多等待 10 秒。单张外部图片最大 20 MB，每篇最多 60 张、合计 100 MB。图片越多，发布时间越长；失败时页面显示原因，可重试或重新选择文件。
+
+### 从旧版本升级到知世
+
+已有数据库使用 [改名迁移](supabase/migrations/20261209_rename_to_zhishi.sql)。建议在切换窗口暂停后台写入。旧部署可继续通过兼容视图读取文章和个人介绍。
+
+1. 备份应用表，确认现有发布已完成并暂停后台写入。将下面命令的 Supabase 环境变量指向待升级的项目。
+2. 运行 `node --env-file=.env.local scripts/migrate-storage.mjs copy`。脚本通过 Storage API 创建新桶、复制历史公开图片，并保留原始对象。
+3. 执行改名迁移。脚本保留现有行、权限和限流记录，并为后台新增 `archived_at`。已有文章仍为公开状态。
+4. 运行 `node --env-file=.env.local scripts/migrate-storage.mjs rewrite`，更新已保存内容内的旧站名和媒体地址。该步骤可重复执行。
+5. 切换到新部署，检查首页、归档、历史图片、上传发布及下架和恢复。管理员需重新登录，切换前未发布的暂存文件需重新上传。
+
+旧公开桶继续提供以前分享的图片直链。旧表名的兼容视图及旧限流 RPC 仅供旧部署回退使用。确定旧部署与历史直链可以退役后，再清理兼容对象和旧桶。
 
 ## Markdown 格式
 
