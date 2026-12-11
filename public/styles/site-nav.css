@@ -59,19 +59,49 @@
 
 .mast-name h1,
 .site-brand-title {
-  display: block;
-  color: var(--ink);
-  font-size: clamp(33px, 4.4vw, 44px);
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  color: var(--accent);
+  font-family: var(--brand-font);
+  font-size: clamp(30px, 4.2vw, 38px);
   line-height: 1.05;
   font-weight: 400;
-  letter-spacing: .01em;
+  -webkit-text-stroke: 0.25px currentColor;
+  letter-spacing: 0.08em;
   white-space: nowrap;
-  transition: color 200ms var(--ease);
+  will-change: transform, opacity;
+  animation: brandIn 0.46s var(--ease) 0.02s both;
+  transition: color 240ms var(--ease);
 }
 
-.mast-name h1 span,
-.site-brand-title span {
-  color: var(--green);
+.site-brand-title::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 3px;
+  border-radius: 1.5px;
+  background: var(--seal);
+  opacity: 0.85;
+  transform: translateY(-2px) rotate(12deg);
+  transition: transform 280ms var(--ease), opacity 280ms var(--ease);
+  animation: brandSealIn 0.4s var(--ease) 0.14s both;
+}
+
+.site-brand:hover .site-brand-title::after {
+  opacity: 1;
+  transform: translateY(-2px) rotate(45deg) scale(1.15);
+}
+
+@keyframes brandIn {
+  from { opacity: 0; transform: translate3d(0, -6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes brandSealIn {
+  from { opacity: 0; transform: translateY(-2px) scale(0.3) rotate(-20deg); }
+  to { opacity: 0.85; transform: translateY(-2px) scale(1) rotate(12deg); }
 }
 
 .site-nav {
@@ -167,5 +197,6 @@
   .site-nav a,
   .site-brand,
   .site-brand-title,
-  .skip-link { transition: none; }
+  .site-brand-title::after,
+  .skip-link { animation: none; transition: none; opacity: 1; transform: none; }
 }

@@ -7,21 +7,19 @@
       font: 16px / 1.65 var(--writing);
       position: relative;
       overflow-x: hidden;
-      animation: pageIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       display: flex;
       flex-direction: column;
       min-height: 100vh;
     }
 
-    @keyframes pageIn {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    @keyframes riseIn {
+      from { opacity: 0; transform: translate3d(0, 10px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes lineDraw {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
     }
 
     /* 页面背景装饰 */
@@ -61,27 +59,6 @@
       display: inline-flex;
       align-items: center;
       text-decoration: none;
-    }
-
-    .site-brand-title {
-      font-size: clamp(28px, 4vw, 36px);
-      font-weight: 700;
-      line-height: 1.1;
-      letter-spacing: -0.01em;
-      color: var(--accent);
-      animation: fadeInDown 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    .site-brand-title span {
-      display: inline-block;
-      color: var(--accent);
-      animation: fadeInDown 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
-      opacity: 0;
-    }
-
-    @keyframes fadeInDown {
-      from { opacity: 0; transform: translateY(-8px); }
-      to { opacity: 1; transform: translateY(0); }
     }
 
     /* 导航 */
@@ -150,22 +127,23 @@
       flex: 1 0 auto;
     }
 
-    .page-header {
+    .page-column .page-header {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
       gap: 20px;
+      width: 100%;
+      padding-block: 0;
       margin-bottom: 32px;
     }
 
     h1 {
       font-size: 32px;
-      font-weight: 700;
+      font-weight: 500;
       line-height: 1.2;
       color: var(--ink);
-      letter-spacing: -0.01em;
-      animation: fadeInDown 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards;
-      opacity: 0;
+      letter-spacing: 0.01em;
+      animation: riseIn 0.44s var(--ease) 0.04s both;
     }
 
     h1::after {
@@ -176,13 +154,8 @@
       background: var(--accent);
       border-radius: 999px;
       margin-top: 12px;
-      animation: slideInLeft 0.6s var(--ease) 0.5s forwards;
-      opacity: 0;
-    }
-
-    @keyframes slideInLeft {
-      from { opacity: 0; transform: translateX(-12px); }
-      to { opacity: 1; transform: translateX(0); }
+      transform-origin: left center;
+      animation: lineDraw 0.42s var(--ease) 0.14s both;
     }
 
     /* ===== 统计卡片 ===== */
@@ -195,9 +168,8 @@
       background: transparent;
       color: var(--muted);
       font-size: 13px;
-      animation: fadeIn 0.6s var(--ease) 0.4s forwards;
-      opacity: 0;
       flex-shrink: 0;
+      animation: riseIn 0.42s var(--ease) 0.1s both;
     }
 
     .stat-label {
@@ -232,8 +204,7 @@
       display: grid;
       grid-template-columns: 60px 1fr;
       gap: 18px;
-      animation: staggerIn 0.6s var(--ease) forwards;
-      opacity: 0;
+      animation: riseIn 0.44s var(--ease) 0.12s both;
     }
 
     .year-label {
@@ -273,36 +244,47 @@
     }
 
     .archive-item {
-      animation: fadeInUp 0.5s var(--ease) forwards;
-      opacity: 0;
+      min-width: 0;
+      will-change: transform, opacity;
+      animation: riseIn 0.42s var(--ease) both;
     }
 
-    @keyframes fadeInUp {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
+    .archive-item:nth-child(1) { animation-delay: 0.14s; }
+    .archive-item:nth-child(2) { animation-delay: 0.18s; }
+    .archive-item:nth-child(3) { animation-delay: 0.22s; }
+    .archive-item:nth-child(4) { animation-delay: 0.26s; }
+    .archive-item:nth-child(5) { animation-delay: 0.30s; }
+    .archive-item:nth-child(n+6) { animation-delay: 0.34s; }
 
     .archive-card {
       position: relative;
       display: block;
-      padding: 12px 14px;
+      padding: 13px 16px;
       border-radius: 12px;
       background: var(--surface);
-      box-shadow: inset 0 0 0 1px rgba(59, 97, 73, 0.06);
+      box-shadow: inset 0 0 0 1px rgba(59, 97, 73, 0.09);
       color: var(--ink);
       text-decoration: none;
-      transition: all 280ms var(--ease);
+      transition: background-color 240ms var(--ease), box-shadow 240ms var(--ease), transform 240ms var(--ease);
       -webkit-tap-highlight-color: transparent;
     }
 
+    .archive-card::before {
+      content: "";
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      width: 2.5px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--accent);
+      opacity: 0;
+      transform: translateY(-50%) scaleY(0.3);
+      transition: opacity 260ms var(--ease), transform 260ms var(--ease);
+    }
+
     .archive-title {
-      font-size: 15px;
+      font-size: 15.5px;
       font-weight: 500;
       line-height: 1.4;
       letter-spacing: 0.01em;
@@ -314,7 +296,7 @@
 
     .archive-date {
       color: var(--muted);
-      font: 11px / 1.4 var(--writing);
+      font: 11.5px / 1.4 var(--writing);
       letter-spacing: 0.02em;
       font-variant-numeric: tabular-nums;
       transition: all 280ms var(--ease);
@@ -327,8 +309,14 @@
       transform: translateY(-1.5px);
     }
 
+    .archive-card:hover::before {
+      opacity: 1;
+      transform: translateY(-50%) scaleY(1);
+    }
+
     .archive-card:hover .archive-title {
       color: var(--accent);
+      transform: translateX(3px);
     }
 
     .archive-card:active {
@@ -351,8 +339,6 @@
       font-size: 12px;
       letter-spacing: 0.02em;
       position: relative;
-      animation: fadeIn 0.6s var(--ease) 1s forwards;
-      opacity: 0;
       flex-shrink: 0;
     }
 
@@ -360,9 +346,8 @@
       content: "";
       position: absolute;
       top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(820px, calc(100% - 40px));
+      left: 0;
+      width: 100%;
       height: 1px;
       background: var(--line);
     }
@@ -498,7 +483,19 @@
         background: rgba(59, 97, 73, 0.1);
         color: var(--accent);
       }
-    }
+
+      .page-column {
+        width: calc(100% - 32px);
+        padding-top: 24px;
+      }
+
+      .page-column .page-header {
+        margin-bottom: 24px;
+      }
+
+      h1 {
+        font-size: 26px;
+      }
 
       .year-items {
         gap: 10px;
@@ -509,12 +506,12 @@
       }
 
       .archive-title {
-        font-size: 14px;
+        font-size: 14.5px;
         margin-bottom: 3px;
       }
 
       .archive-date {
-        font-size: 10px;
+        font-size: 10.5px;
       }
     }
 
@@ -697,5 +694,6 @@
 
 /* Content remains visible when the operating system disables entrance motion. */
 @media (prefers-reduced-motion: reduce) {
- body, .site-brand-title, .site-brand-title span, .painting, .post, .post-link, .year-section, .archive-item, .page-header, h1, .page-intro, .about-copy, footer { opacity: 1; transform: none; }
+ * { animation: none !important; transition: none !important; }
+ body, .site-brand-title, .site-brand-title span, .painting, .post, .post-link, .year-section, .archive-item, .page-header, .stat-card, h1, h1::after, .page-intro, .about-copy, footer { opacity: 1; transform: none; }
 }

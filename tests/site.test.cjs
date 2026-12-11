@@ -115,7 +115,8 @@ test('archive and restore keep the Markdown and toggle visibility in public rout
    assert.ok(!(await (await context.request.get(base+route)).text()).includes(article),route);
   }
   await page.reload();
-  await page.getByLabel('发布状态').selectOption('archived');
+  await page.getByRole('button',{name:'发布状态',exact:true}).click();
+  await page.getByRole('option',{name:'已下架',exact:true}).click();
   assert.equal(await row.count(),1);
   const markdown=await context.request.get(base+await row.getByRole('link',{name:'下载 .md'}).getAttribute('href'));
   assert.equal(markdown.status(),200);

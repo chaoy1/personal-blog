@@ -9,16 +9,18 @@
 :root {
   color-scheme: light;
   --paper: #f0f4ec;
-  --ink: #283c2f;
-  --muted: #526356;
+  --ink: #24382c;
+  --muted: #506255;
   --accent: #3b6149;
   --yellow: #b59049;
-  --surface: #e9efe5;
-  --surface-hover: #e1ebdd;
-  --surface-active: #d9e5d5;
-  --line: #ced9cc;
+  --seal: #b6533e;
+  --surface: #e6eee4;
+  --surface-hover: #dde8da;
+  --surface-active: #d4e2d0;
+  --line: #cad7c8;
   --content-width: 820px;
   --writing: "LXGW WenKai", "Kaiti SC", KaiTi, serif;
+  --brand-font: "LXGW WenKai", "STXingkai", "Kaiti SC", "Songti SC", serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 

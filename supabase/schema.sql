@@ -30,7 +30,7 @@ grant select, insert, update on public.zhishi_posts, public.zhishi_profile to se
 
 -- Objects are written by the backend only. The media bucket allows public object reads.
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('zhishi-markdown-staging','zhishi-markdown-staging',false,33554432),
+values ('zhishi-markdown-staging','zhishi-markdown-staging',false,134217728),
        ('zhishi-blog-media','zhishi-blog-media',true,20971520)
 on conflict (id) do update set public=excluded.public, file_size_limit=excluded.file_size_limit;
 

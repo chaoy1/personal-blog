@@ -13,8 +13,8 @@ export function Header({current}:{current?:string}) {
   return ()=>{document.removeEventListener('click',close);document.removeEventListener('keydown',escape);};
  },[open]);
  return <header ref={header}><div>
-  <a className="site-brand" href="/" aria-label="知世首页"><span className="site-brand-title">知<span>世</span></span></a>
-  <button ref={toggle} className="nav-toggle" aria-label="切换导航" aria-expanded={open} aria-controls="site-nav" onClick={()=>setOpen(!open)}><span /><span /><span /></button>
+  <a className="site-brand" href="/" aria-label="知世首页"><span className="site-brand-title">知世</span></a>
+  <button ref={toggle} type="button" className="nav-toggle" aria-label="切换导航" aria-expanded={open} aria-controls="site-nav" onClick={()=>setOpen(!open)}><span /><span /><span /></button>
   <nav className="site-nav" id="site-nav" aria-label="站点导航" data-open={open}>
    {[['/','首页'],['/articles','全部文章'],['/about','关于']].map(([url,label])=><a key={url} href={url} aria-current={current===url?'page':undefined} onClick={()=>setOpen(false)}>{label}</a>)}
   </nav>
@@ -33,7 +33,8 @@ export function PublicShell({current,stylesheet,children,main='main-content',foo
 export function HomeMotion() {
  useEffect(()=>{
   const track=(event:MouseEvent)=>{
-   const link=(event.target as Element).closest<HTMLElement>('.post-link');
+   const target=event.target instanceof Element?event.target:null;
+   const link=target?.closest<HTMLElement>('.post-link');
    if(!link) return;
    const box=link.getBoundingClientRect();
    link.style.setProperty('--mouse-x',event.clientX-box.left+'px');
@@ -51,7 +52,7 @@ export function ScrollTop() {
   update();window.addEventListener('scroll',update,{passive:true});
   return ()=>window.removeEventListener('scroll',update);
  },[]);
- return <button className={'scroll-to-top'+(visible?' visible':'')} aria-label="返回顶部" title="返回顶部" tabIndex={visible?0:-1}
+ return <button type="button" className={'scroll-to-top'+(visible?' visible':'')} aria-label="返回顶部" title="返回顶部" tabIndex={visible?0:-1}
   onClick={()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>
   <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="18 15 12 9 6 15" /></svg>
  </button>;

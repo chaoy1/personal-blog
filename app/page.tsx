@@ -8,7 +8,7 @@ export default async function Home() {
   <div className="painting" aria-hidden="true"><img className="mast-art" src="/assets/riverside.jpg" width="1440" height="900" alt="" /></div>
   <main className="column" id="recent-posts" tabIndex={-1}>
    <h2>最近文章</h2>
-   <ol className="posts" role="list">{posts.map((post,index)=><li className="post" key={post.id} style={{animationDelay:(0.6+index*0.05)+'s'}}>
+   <ol className="posts" role="list">{posts.map((post,index)=><li className="post" key={post.id} style={{animationDelay:(0.14+index*0.045)+'s'}}>
     <a className="post-link" href={articlePath(post.id)}><span className="post-title">{post.title}</span><time dateTime={post.date}>{displayDate(post.date)}</time></a>
    </li>)}</ol>
   </main><HomeMotion />

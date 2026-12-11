@@ -7,21 +7,24 @@
       font: 16px / 1.65 var(--writing);
       position: relative;
       overflow-x: hidden;
-      animation: pageIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       display: flex;
       flex-direction: column;
       min-height: 100vh;
     }
 
-    @keyframes pageIn {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    @keyframes riseIn {
+      from { opacity: 0; transform: translate3d(0, 10px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes paintingIn {
+      from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    @keyframes lineDraw {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
     }
 
     /* 页面背景装饰 */
@@ -61,32 +64,6 @@
       display: inline-flex;
       align-items: center;
       text-decoration: none;
-    }
-
-    .site-brand-title {
-      font-size: clamp(28px, 4vw, 36px);
-      font-weight: 700;
-      line-height: 1.1;
-      letter-spacing: -0.01em;
-      color: var(--accent);
-      animation: fadeInDown 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    .site-brand-title span {
-      display: inline-block;
-      color: var(--accent);
-      animation: fadeInDown 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
-      opacity: 0;
-    }
-
-    @keyframes fadeInDown {
-      from { opacity: 0; transform: translateY(-8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes slideInRight {
-      from { opacity: 0; transform: translateX(-6px); }
-      to { opacity: 1; transform: translateX(0); }
     }
 
     /* 移动端导航切换 */
@@ -208,20 +185,9 @@
       border-radius: 18px;
       overflow: hidden;
       margin-bottom: 36px;
-      animation: fadeInScale 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.3s forwards;
-      opacity: 0;
-      box-shadow: 0 12px 32px rgba(40, 60, 47, 0.08);
-    }
-
-    @keyframes fadeInScale {
-      from {
-        opacity: 0;
-        transform: scale(0.96) translateY(12px);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-      }
+      box-shadow: 0 12px 32px rgba(40, 60, 47, 0.09);
+      will-change: transform, opacity;
+      animation: paintingIn 0.52s var(--ease) 0.04s both;
     }
 
     .mast-art {
@@ -230,7 +196,7 @@
       height: 100%;
       border-radius: 18px;
       object-fit: cover;
-      object-position: center 34%;
+      object-position: center 22%;
       transition: transform 500ms var(--ease);
     }
 
@@ -258,13 +224,8 @@
       height: 2px;
       background: var(--accent);
       border-radius: 999px;
-      animation: slideInLeft 0.6s var(--ease) 0.5s forwards;
-      opacity: 0;
-    }
-
-    @keyframes slideInLeft {
-      from { opacity: 0; transform: translateX(-12px); }
-      to { opacity: 1; transform: translateX(0); }
+      transform-origin: left center;
+      animation: lineDraw 0.44s var(--ease) 0.12s both;
     }
 
     .posts {
@@ -275,25 +236,8 @@
     }
 
     .post {
-      animation: staggerIn 0.5s var(--ease) forwards;
-      opacity: 0;
-    }
-
-    .post:nth-child(1) { animation-delay: 0.6s; }
-    .post:nth-child(2) { animation-delay: 0.65s; }
-    .post:nth-child(3) { animation-delay: 0.7s; }
-    .post:nth-child(4) { animation-delay: 0.75s; }
-    .post:nth-child(5) { animation-delay: 0.8s; }
-
-    @keyframes staggerIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+      will-change: transform, opacity;
+      animation: riseIn 0.46s var(--ease) both;
     }
 
     .post-link {
@@ -303,13 +247,13 @@
       gap: 14px;
       align-items: center;
       min-height: 52px;
-      padding: 11px 18px;
-      border-radius: 11px;
+      padding: 12px 18px;
+      border-radius: 12px;
       background: var(--surface);
-      box-shadow: inset 0 0 0 1px rgba(59, 97, 73, 0.06);
+      box-shadow: inset 0 0 0 1px rgba(59, 97, 73, 0.09);
       color: var(--ink);
       text-decoration: none;
-      transition: all 280ms var(--ease);
+      transition: background-color 240ms var(--ease), box-shadow 240ms var(--ease), transform 240ms var(--ease);
       -webkit-tap-highlight-color: transparent;
       overflow: hidden;
     }
@@ -412,8 +356,6 @@
       font-size: 12px;
       letter-spacing: 0.02em;
       position: relative;
-      animation: fadeIn 0.6s var(--ease) 1s forwards;
-      opacity: 0;
       flex-shrink: 0;
     }
 
@@ -421,9 +363,8 @@
       content: "";
       position: absolute;
       top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(820px, calc(100% - 40px));
+      left: 0;
+      width: 100%;
       height: 1px;
       background: var(--line);
     }

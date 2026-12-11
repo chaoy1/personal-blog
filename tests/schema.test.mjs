@@ -61,7 +61,7 @@ test('schema runs on PostgreSQL, protects content from anonymous access and cons
   await assert.rejects(db.query("insert into zhishi_posts(slug,title,published_on,markdown) values('../bad','title',current_date,'x')"),/check constraint/);
   await assert.rejects(db.query("insert into zhishi_profile(id,title,markdown,html) values(2,'title','x','x')"),/check constraint/);
   const buckets=(await db.query('select id,public,file_size_limit from storage.buckets order by id')).rows;
-  assert.deepEqual(buckets.map(row=>[row.id,row.public,Number(row.file_size_limit)]),[['zhishi-blog-media',true,20971520],['zhishi-markdown-staging',false,33554432]]);
+  assert.deepEqual(buckets.map(row=>[row.id,row.public,Number(row.file_size_limit)]),[['zhishi-blog-media',true,20971520],['zhishi-markdown-staging',false,134217728]]);
  }finally{await fixture.close();}
 });
 
