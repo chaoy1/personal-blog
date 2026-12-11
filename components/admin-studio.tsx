@@ -10,7 +10,7 @@ type Notice = { text: string; error?: boolean; href?: string; label?: string };
 type SelectOption = { value: string; label: string };
 
 const pageSize = 10;
-const maxMarkdownBytes = 128 * 1024 * 1024;
+const maxMarkdownBytes = 50 * 1024 * 1024;
 const visibilityOptions: SelectOption[] = [
  { value: 'all', label: '全部状态' },
  { value: 'published', label: '已发布' },
@@ -253,7 +253,7 @@ export function AdminStudio({ posts, profile, warning }: Props) {
   if (selectedFiles.length !== 1 || !/\.md$/i.test(selected.name)) {
    report({ text: '请选择一个 .md 文件。', error: true });
   } else if (selected.size < 1 || selected.size > maxMarkdownBytes) {
-   report({ text: 'Markdown 文件须为 1 字节至 128 MB。', error: true });
+   report({ text: 'Markdown 文件须为 1 字节至 50 MB。', error: true });
   } else {
    setFile(selected);
   }
@@ -580,7 +580,7 @@ export function AdminStudio({ posts, profile, warning }: Props) {
         <strong className="drop-title">{file?.name ?? '拖放 Markdown 文件到此处'}</strong>
         <span className="drop-action">{file ? '更换文件' : '选择文件'}</span>
         <span className="file-hint" id="file-hint">
-         {file ? Math.max(1, Math.ceil(file.size / 1024)) + ' KB' : 'UTF-8 · .md · 最大 128 MB'}
+         {file ? Math.max(1, Math.ceil(file.size / 1024)) + ' KB' : 'UTF-8 · .md · 最大 50 MB'}
         </span>
        </label>
 
@@ -665,7 +665,7 @@ export function AdminStudio({ posts, profile, warning }: Props) {
       <strong className="drop-title">{file?.name ?? '拖放 Markdown 文件到此处'}</strong>
       <span className="drop-action">{file ? '更换文件' : '选择文件'}</span>
       <span className="file-hint" id="file-hint">
-       {file ? Math.max(1, Math.ceil(file.size / 1024)) + ' KB' : 'UTF-8 · .md · 最大 128 MB'}
+       {file ? Math.max(1, Math.ceil(file.size / 1024)) + ' KB' : 'UTF-8 · .md · 最大 50 MB'}
       </span>
      </label>
 
