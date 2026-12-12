@@ -455,38 +455,50 @@
 
       .site-nav {
         position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
+        top: calc(100% + 6px);
+        left: auto;
+        right: 16px;
+        width: 152px;
         flex-direction: column;
         align-items: stretch;
-        gap: 0;
-        padding: 0;
-        border-radius: 0;
-        background: rgba(246, 249, 243, 0.98);
+        gap: 2px;
+        padding: 0 6px;
+        border-radius: 14px;
+        background: rgba(250, 252, 248, 0.98);
         backdrop-filter: blur(14px);
-        border-bottom: 1px solid transparent;
-        box-shadow: 0 12px 28px -12px rgba(40, 60, 47, 0.18);
+        border: 0;
+        box-shadow:
+          0 16px 36px -10px rgba(40, 60, 47, 0.22),
+          0 4px 10px -4px rgba(40, 60, 47, 0.08),
+          inset 0 0 0 1px rgba(59, 97, 73, 0.11);
         max-height: 0;
         overflow: hidden;
         opacity: 0;
-        transition: max-height 260ms var(--ease), opacity 200ms var(--ease), border-color 200ms var(--ease);
+        pointer-events: none;
+        transform: translateY(-6px) scale(0.96);
+        transform-origin: top right;
+        transition:
+          max-height 260ms var(--ease),
+          padding 260ms var(--ease),
+          opacity 200ms var(--ease),
+          transform 260ms var(--ease);
       }
 
       .site-nav[data-open="true"] {
-        max-height: 220px;
-        padding: 6px 0 8px;
+        max-height: 200px;
+        padding: 6px;
         opacity: 1;
-        border-bottom-color: var(--line);
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
       }
 
       .site-nav a {
         width: 100%;
-        min-height: 44px;
+        min-height: 40px;
         justify-content: flex-start;
-        padding: 0 20px;
-        font-size: 15px;
-        border-radius: 0;
+        padding: 0 14px;
+        font-size: 14.5px;
+        border-radius: 9px;
       }
 
       .site-nav a::after {
@@ -494,13 +506,14 @@
       }
 
       .site-nav a:hover {
-        background: rgba(59, 97, 73, 0.05);
+        background: var(--surface);
       }
 
       .site-nav a[aria-current="page"] {
-        background: rgba(59, 97, 73, 0.08);
+        background: rgba(59, 97, 73, 0.1);
         color: var(--accent);
-        box-shadow: inset 3px 0 0 var(--accent);
+        font-weight: 600;
+        box-shadow: none;
       }
 
       .page-column {
