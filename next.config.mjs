@@ -12,6 +12,9 @@ const config = {
   {source:'/article.html',has:[{type:'query',key:'post',value:'(?<slug>[a-z0-9-]+)'}],destination:'/articles/:slug',permanent:true},
   {source:'/article.html',destination:'/articles',permanent:true}
  ]; },
- async headers() { return [{source:'/(.*)',headers:[{key:'X-Content-Type-Options',value:'nosniff'},{key:'Referrer-Policy',value:'strict-origin-when-cross-origin'},{key:'X-Frame-Options',value:'DENY'}]}]; }
+ async headers() { return [
+  {source:'/(.*)',headers:[{key:'X-Content-Type-Options',value:'nosniff'},{key:'Referrer-Policy',value:'strict-origin-when-cross-origin'},{key:'X-Frame-Options',value:'DENY'}]},
+  {source:'/assets/(.*)',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]},
+ ]; }
 };
 export default config;
