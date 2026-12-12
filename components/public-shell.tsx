@@ -22,8 +22,8 @@ export function Header({current}:{current?:string}) {
 }
 export function PublicShell({current,stylesheet,children,main='main-content',footer}:{current?:string;stylesheet?:string;children:React.ReactNode;main?:string;footer?:React.ReactNode}) {
  return <>
-  <link rel="stylesheet" href="/styles/site-nav.css" />
-  <link rel="stylesheet" href={stylesheet ?? "/styles/editorial-pages.css"} />
+  <link rel="stylesheet" href="/styles/site-nav.css?v=2" />
+  <link rel="stylesheet" href={(stylesheet ?? "/styles/editorial-pages.css") + "?v=2"} />
   <a className="skip-link" href={'#'+main}>跳到主要内容</a>
   <Header current={current} />
   {children}
