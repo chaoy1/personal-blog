@@ -435,14 +435,22 @@
     }
 
     @media (max-width: 520px) {
+      header {
+        padding-block: 12px;
+        background: rgba(240, 244, 236, 0.96);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(59, 97, 73, 0.08);
+      }
+
+      header > div {
+        width: calc(100% - 32px);
+        flex-wrap: nowrap;
+      }
+
       .nav-toggle {
         display: flex;
         align-items: center;
         justify-content: center;
-      }
-
-      header > div {
-        flex-wrap: wrap;
       }
 
       .site-nav {
@@ -451,24 +459,34 @@
         left: 0;
         right: 0;
         flex-direction: column;
+        align-items: stretch;
         gap: 0;
-        background: rgba(240, 244, 236, 0.95);
-        backdrop-filter: blur(8px);
-        border-bottom: 1px solid var(--line);
+        padding: 0;
+        border-radius: 0;
+        background: rgba(246, 249, 243, 0.98);
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid transparent;
+        box-shadow: 0 12px 28px -12px rgba(40, 60, 47, 0.18);
         max-height: 0;
         overflow: hidden;
-        transition: max-height 300ms var(--ease);
+        opacity: 0;
+        transition: max-height 260ms var(--ease), opacity 200ms var(--ease), border-color 200ms var(--ease);
       }
 
       .site-nav[data-open="true"] {
-        max-height: 200px;
+        max-height: 220px;
+        padding: 6px 0 8px;
+        opacity: 1;
+        border-bottom-color: var(--line);
       }
 
       .site-nav a {
         width: 100%;
+        min-height: 44px;
         justify-content: flex-start;
-        padding-left: 20px;
-        border-bottom: 1px solid rgba(59, 97, 73, 0.05);
+        padding: 0 20px;
+        font-size: 15px;
+        border-radius: 0;
       }
 
       .site-nav a::after {
@@ -480,8 +498,9 @@
       }
 
       .site-nav a[aria-current="page"] {
-        background: rgba(59, 97, 73, 0.1);
+        background: rgba(59, 97, 73, 0.08);
         color: var(--accent);
+        box-shadow: inset 3px 0 0 var(--accent);
       }
 
       .page-column {

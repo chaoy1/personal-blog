@@ -159,38 +159,25 @@
 
 @media (max-width: 520px) {
   .masthead,
-  .page-header { padding-block: 18px 16px; }
+  .page-header { padding-block: 14px 12px; }
   .site-bar,
   .site-bar-inner,
   .page-header { width: calc(100% - 36px); }
   .mast-name h1,
-  .site-brand-title { letter-spacing: -.03em; }
+  .site-brand-title { font-size: 26px; letter-spacing: 0.06em; }
   .site-nav {
-    gap: 2px;
-    padding: 2.5px;
-  }
-  .site-nav a {
-    min-width: 32px;
-    min-height: 29px;
-    padding-inline: 9px;
-    font-size: 12.5px;
-    letter-spacing: 0;
+    border-radius: 0;
+    padding: 0;
   }
 }
 
 @media (max-width: 360px) {
   .masthead,
-  .page-header { padding-block: 14px 12px; }
+  .page-header { padding-block: 12px 10px; }
   .site-bar,
   .site-bar-inner,
   .page-header { width: calc(100% - 28px); gap: 8px; }
-  .site-nav { gap: 1.5px; padding: 2px; }
-  .site-nav a {
-    min-width: 28px;
-    min-height: 27px;
-    padding-inline: 6px;
-    font-size: 12px;
-  }
+  .site-brand-title { font-size: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
