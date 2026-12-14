@@ -187,3 +187,33 @@
   .site-brand-title::after,
   .skip-link { animation: none; transition: none; opacity: 1; transform: none; }
 }
+
+.footer-sep {
+  margin-inline: 8px;
+  opacity: 0.45;
+}
+
+.footer-icp {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 200ms var(--ease);
+}
+
+.footer-icp:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 420px) {
+  .footer-sep {
+    display: none;
+  }
+  .footer-copy,
+  .footer-icp {
+    display: block;
+  }
+  .footer-icp {
+    margin-top: 4px;
+  }
+}

@@ -22,12 +22,16 @@ export function Header({current}:{current?:string}) {
 }
 export function PublicShell({current,stylesheet,children,main='main-content',footer}:{current?:string;stylesheet?:string;children:React.ReactNode;main?:string;footer?:React.ReactNode}) {
  return <>
-  <link rel="stylesheet" href="/styles/site-nav.css?v=3" />
-  <link rel="stylesheet" href={(stylesheet ?? "/styles/editorial-pages.css") + "?v=3"} />
+  <link rel="stylesheet" href="/styles/site-nav.css?v=4" />
+  <link rel="stylesheet" href={(stylesheet ?? "/styles/editorial-pages.css") + "?v=4"} />
   <a className="skip-link" href={'#'+main}>跳到主要内容</a>
   <Header current={current} />
   {children}
-  <footer>{footer??'© 2024–2026 Zhouc'}</footer>
+  <footer>
+   <span className="footer-copy">{footer??'© 2024–2026 Zhouc'}</span>
+   <span className="footer-sep" aria-hidden="true">·</span>
+   <a className="footer-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">鄂ICP备2026075492号-1</a>
+  </footer>
  </>;
 }
 export function HomeMotion() {
