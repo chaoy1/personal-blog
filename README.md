@@ -33,7 +33,7 @@ npm run dev
 
 | 变量 | 用途 |
 |---|---|
-| NEXT_PUBLIC_SUPABASE_URL | Supabase 项目 URL |
+| SUPABASE_URL | 服务端在运行时读取的 Supabase 项目地址，优先于旧变量 NEXT_PUBLIC_SUPABASE_URL |
 | SUPABASE_SERVICE_ROLE_KEY | 服务端 service_role 密钥；不得使用公开 anon key 代替 |
 | NEXT_PUBLIC_SITE_URL | 正式域名，包含 https://；本地可留空 |
 | ADMIN_PASSWORD | 自己设置的强管理密码 |
@@ -48,12 +48,12 @@ npm run dev
 1. 把此目录中的源代码推送到自己的 GitHub 仓库。不要上传 .env.local、node_modules 或 .next。
 2. 在 Vercel 中导入仓库，框架选择自动识别的 Next.js，保留默认构建命令 npm run build。
 3. 在 Project Settings → Environment Variables 设置上述四个变量，Production 和需要的 Preview 环境都要设置。
-4. 新项目运行建表脚本和 npm run seed。已有项目按下面的步骤迁移后再切换部署。
+4. 新项目运行建表脚本和 npm run seed。已有项目先按下方说明迁移。已经改名为 zhishi 的项目按顺序补齐 20261211 容量、20261214 管理、20261214 历史版本和快照字段迁移，勿重新运行旧版改名脚本。
 5. 部署后打开首页、文章和 /admin，上传一篇测试 Markdown，再刷新前台检查结果。
 
 如果正式域名是在首次部署后确定的，补填 NEXT_PUBLIC_SITE_URL 后重新部署，以更新 sitemap 和 robots 中的绝对地址。Vercel 云端缺少数据库配置时会明确显示读取错误，避免误把内置样例当作上线内容。
 
-Markdown 最大 32 MB，由浏览器通过短期签名 URL 直接上传到私有 Storage bucket，再以很小的请求触发发布。发布函数最长配置 120 秒；图片处理总时限为 45 秒，每次 Supabase 请求最多等待 10 秒。单张外部图片最大 20 MB，每篇最多 60 张、合计 100 MB。图片越多，发布时间越长；失败时页面显示原因，可重试或重新选择文件。
+Markdown 上传上限为 50 MiB（52,428,800 字节），由浏览器通过短期签名 URL 直接上传到私有 Storage bucket，再以很小的请求触发发布。发布函数最长配置 120 秒；图片处理总时限为 45 秒，发布时的文件和写入请求超时为 25 秒，普通查询为 10 秒。单张外部图片最大 20 MB，每篇最多 60 张、合计 100 MB。图片越多，发布时间越长；失败时页面显示原因，可重试或重新选择文件。
 
 ### 从旧版本升级到知世
 
@@ -61,11 +61,19 @@ Markdown 最大 32 MB，由浏览器通过短期签名 URL 直接上传到私有
 
 1. 备份应用表，确认现有发布已完成并暂停后台写入。将下面命令的 Supabase 环境变量指向待升级的项目。
 2. 运行 `node --env-file=.env.local scripts/migrate-storage.mjs copy`。脚本通过 Storage API 创建新桶、复制历史公开图片，并保留原始对象。
-3. 执行改名迁移。脚本保留现有行、权限和限流记录，并为后台新增 `archived_at`。已有文章仍为公开状态。
-4. 运行 `node --env-file=.env.local scripts/migrate-storage.mjs rewrite`，更新已保存内容内的旧站名和媒体地址。该步骤可重复执行。
+3. 依次执行改名迁移、[上传容量迁移](supabase/migrations/20261211_raise_markdown_limit_to_50mb.sql)、[管理功能迁移](supabase/migrations/20261214_admin.sql)、[历史版本迁移](supabase/migrations/20261214_revisions.sql)、[快照字段迁移](supabase/migrations/20261214_snapshot_fields.sql)。脚本保留现有行、权限和限流记录，并为后台新增 `archived_at`。已有文章仍为公开状态。
+4. 运行 `node --env-file=.env.local scripts/migrate-storage.mjs preview` 检查影响范围，确认后改用 rewrite 更新原稿、HTML 和章节中的旧媒体地址。只替换已核对文件的图片引用。普通链接、代码示例、与链接共用的 Markdown 引用定义和历史快照仍可能依赖旧桶。该步骤可重复执行。
 5. 切换到新部署，检查首页、归档、历史图片、上传发布及下架和恢复。管理员需重新登录，切换前未发布的暂存文件需重新上传。
 
 旧公开桶继续提供以前分享的图片直链。旧表名的兼容视图及旧限流 RPC 仅供旧部署回退使用。确定旧部署与历史直链可以退役后，再清理兼容对象和旧桶。
+
+## 编辑与恢复
+
+新建文章时，如果网络中断导致保存结果未知，可在同一浏览器、同一站点重新提交完全相同的文件。后台会核对已有发布结果。更换浏览器、清除站点数据、禁用本地存储后刷新或更改文件内容前，请先在清单核对是否已发布。
+
+从后台下载的 .md 文件末尾有一行 zhishi-version 注释，新版含 export-v2 标识。编辑时保留这行，允许在其后追加正文。后台会移除该标记，重复或损坏的标记会被拒绝。代码块和行内代码中的示例标记不作为版本信息。文件版本过期或没有标记时，覆盖已有内容前会要求确认。更新时选错文章会被拦截。如果打开后台后其他窗口修改过同一篇文章，先刷新并核对新内容，再决定是否覆盖。
+
+在更新文章对话框或关于页面展开“历史版本”，核对目标和日期后选择“恢复此版本”并确认。也可单独下载旧稿。更新不会改变文章的上下架状态。历史记录从执行迁移后的首次内容替换开始生成。
 
 ## Markdown 格式
 
@@ -85,7 +93,9 @@ description: 一段简短的介绍。
 ![配图](https://你的图床.example/photo.jpg)
 ~~~
 
-未填写标题时依次使用一级标题、其他标题、文件名；日期使用 frontmatter 的有效日期，更新文章时可保留原日期。远程图片会先保存到 Storage，再提交正文；SVG、音视频 HTML 和脚本不会作为可执行内容发布。普通音视频/PDF 链接可保留为链接。Markdown 中的本地相对图片不会从你的电脑自动上传；请使用 HTTPS 图片地址，或已放在 public/ 下的绝对路径。
+旧章节文章导出的文件通过 description 保留摘要，通过 reading_time 保留手动阅读时间（例如“6 分钟”）。删除 reading_time 后，系统会重新估算。文章与关于页面都支持指向普通标题的页内链接，同名标题按出现顺序追加 -1、-2 等后缀。
+
+未填写标题时依次使用一级标题、其他标题、文件名；日期建议填写 YYYY-MM-DD，非法日期会提示修正，更新时省略日期可保留原日期。图片地址替换后的原稿也须在 50 MiB 以内。远程图片会先保存到 Storage，再提交正文；SVG、音视频 HTML 和脚本不会作为可执行内容发布。普通音视频/PDF 链接可保留为链接。Markdown 中的本地相对图片不会从你的电脑自动上传；请使用 HTTPS 图片地址，或已放在 public/ 下的绝对路径。
 
 ## 常用命令
 
@@ -117,3 +127,9 @@ docs/           迁移、验证与清理说明
 ~~~
 
 参见 [迁移记录](docs/implementation.md)、[验证记录](docs/verification.md) 与 [清理说明](docs/cleanup.md)。
+
+详见[维护手册](docs/operations.md)，包括存储清理、备份、恢复、容量限制与压力测试。
+
+## 授权范围
+
+项目按私有仓库维护，未授予代码及文章的公开再许可。第三方组件和字体沿用各自许可证，详见[字体授权](public/assets/wenkai-OFL.txt)。

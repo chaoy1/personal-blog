@@ -1330,3 +1330,17 @@ input:focus-visible {
     transform: none;
   }
 }
+
+.revision-downloads { margin: 12px 0; font-size: 14px; overflow-wrap: anywhere; }
+.revision-downloads summary { cursor: pointer; color: var(--accent); }
+.revision-downloads ul { max-height: 150px; overflow: auto; padding-inline-start: 18px; }
+.revision-downloads a { display: block; padding-block: 6px; text-decoration: underline; }
+
+.revision-downloads li { margin-bottom: 10px; }
+.revision-downloads button { min-height: 36px; }
+
+.studio-dialog :is(p,h2,.replacement,.studio-notice,.file-name),
+.studio-dialog form, .studio-dialog .drop-zone {
+ min-width: 0;
+ overflow-wrap: anywhere;
+}
