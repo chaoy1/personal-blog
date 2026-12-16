@@ -49,7 +49,7 @@
     "@types/react-dom": "19.3.0",
     "@typescript-eslint/parser": "^8.72.1",
     "eslint": "^9.39.4",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "prettier": "^3.9.9",
     "typescript": "^5.9.3"
   },
