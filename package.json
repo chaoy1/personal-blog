@@ -26,7 +26,7 @@
     "micromark-extension-frontmatter": "2.0.0",
     "micromark-extension-gfm": "3.0.0",
     "micromark-util-sanitize-uri": "2.0.1",
-    "next": "15.5.29",
+    "next": "16.5.3",
     "parse5-sax-parser": "8.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
