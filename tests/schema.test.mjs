@@ -83,6 +83,26 @@ test('legacy migration preserves article, profile and rate limit rows on repeate
       true,
     );
     await db.exec('reset role');
+    for (const name of [
+      '20261214_admin',
+      '20261214_revisions',
+      '20261214_snapshot_fields',
+      '20261218_write_receipts',
+      '20261218_cleanup_sizes',
+      '20261219_operations',
+      '20261220_totp',
+      '20261221_revision_metadata',
+      '20261222_reading_pages',
+    ]) {
+      const upgrade = await readFile('supabase/migrations/' + name + '.sql', 'utf8');
+      await db.exec(upgrade);
+      await db.exec(upgrade);
+    }
+    assert.equal(
+      (await db.query("select markdown,created_at,write_id from zhishi_posts where slug='old'")).rows[0]
+        .markdown,
+      'original',
+    );
     const constraints = (
       await db.query("select conname from pg_constraint where conrelid='public.zhishi_posts'::regclass")
     ).rows;
@@ -131,6 +151,30 @@ test('schema runs on PostgreSQL, protects content from anonymous access and cons
   } finally {
     await fixture.close();
   }
+});
+
+test('cleanup batches follow numeric revision order on fresh and upgraded databases', async (t) => {
+  const fixture = await createSupabaseFixture();
+  t.after(() => fixture.close());
+  const { db } = fixture;
+  await db.exec(`
+    insert into zhishi_revisions(target,title,markdown,updated_at)
+    select 'about','title',n::text,now() from generate_series(1,103) n
+  `);
+  const check = async () => {
+    for (const offset of [0, 100]) {
+      const { rows } = await db.query("select record_key from zhishi_cleanup_sizes('zhishi_revisions',$1)", [
+        offset,
+      ]);
+      assert.deepEqual(
+        rows.map((row) => row.record_key),
+        Array.from({ length: Math.min(100, 103 - offset) }, (_, i) => String(offset + i + 1)),
+      );
+    }
+  };
+  await check();
+  await db.exec(await readFile('supabase/migrations/20261218_cleanup_sizes.sql', 'utf8'));
+  await check();
 });
 
 test('login limiter is atomic, expires and is callable only by the service role', async () => {
@@ -199,6 +243,18 @@ test('revision migration is repeatable and preserves only replaced drafts, inclu
     );
     await db.exec(fields);
     await db.exec(fields);
+    const receipts = await readFile(
+      new URL('../supabase/migrations/20261218_write_receipts.sql', import.meta.url),
+      'utf8',
+    );
+    await db.exec(receipts);
+    await db.exec(receipts);
+    const sizes = await readFile(
+      new URL('../supabase/migrations/20261218_cleanup_sizes.sql', import.meta.url),
+      'utf8',
+    );
+    await db.exec(sizes);
+    await db.exec(sizes);
     await db.exec(
       "set role service_role;update zhishi_posts set archived_at=now() where slug='design-system'",
     );
@@ -215,9 +271,21 @@ test('revision migration is repeatable and preserves only replaced drafts, inclu
     assert.equal(rows[1].target, 'about');
     assert.equal(rows[1].markdown, 'old');
     assert.equal(rows[1].html, 'old');
+    const usage = await readFile(new URL('../supabase/revision-usage.sql', import.meta.url), 'utf8');
+    assert.equal((await db.query(usage)).rows.length, 2);
+    assert.equal(
+      (await db.query("select * from zhishi_cleanup_sizes('zhishi_revisions',1)")).rows[0].record_key,
+      '2',
+    );
+    assert.ok((await db.query("select * from zhishi_cleanup_sizes('zhishi_posts',0)")).rows.length);
+    await assert.rejects(db.query("select * from zhishi_cleanup_sizes('other',0)"), /Unexpected/);
     assert.equal(rows[1].excerpt, '');
     await assert.rejects(db.query('delete from zhishi_revisions'), /permission denied/);
     await db.exec('reset role;set role anon');
+    await assert.rejects(
+      db.query("select * from zhishi_cleanup_sizes('zhishi_posts',0)"),
+      /permission denied/,
+    );
     await assert.rejects(db.query('select * from zhishi_revisions'), /permission denied/);
   } finally {
     await fixture.close();

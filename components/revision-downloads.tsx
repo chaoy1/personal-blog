@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { request } from '@/lib/studio-client';
 
 type Revision = { id: number; title: string; updated_at: string };
@@ -14,24 +14,39 @@ export function RevisionDownloads({
 }) {
   const [items, setItems] = useState<Revision[]>([]);
   const [message, setMessage] = useState('');
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const sequence = useRef(0);
+  async function load(older = false) {
+    const seq = ++sequence.current;
+    setLoading(true);
+    setMessage('正在读取…');
+    if (!older) {
+      setItems([]);
+      setMore(false);
+    }
+    try {
+      const suffix = older ? '&before=' + items[items.length - 1].id : '';
+      const data = await request<{ items: Revision[]; more: boolean }>(
+        url + '&history=1' + suffix,
+        undefined,
+        'GET',
+      );
+      if (seq !== sequence.current) return;
+      setItems(older ? [...items, ...data.items] : data.items);
+      setMore(data.more && !!data.items.length);
+      setMessage(older || data.items.length ? '恢复会保留当前版本及上下架状态。' : '还没有历史版本。');
+    } catch {
+      if (seq === sequence.current) setMessage('历史记录读取失败，请检查数据库迁移。');
+    } finally {
+      if (seq === sequence.current) setLoading(false);
+    }
+  }
   return (
     <details
       className="revision-downloads"
-      onToggle={async (e) => {
-        if (!e.currentTarget.open) return;
-        setMessage('正在读取…');
-        try {
-          const data = await request<{ items: Revision[] }>(url + '&history=1', undefined, 'GET');
-          setItems(data.items);
-          setMessage(
-            data.items.length
-              ? '恢复会保留当前版本及上下架状态。最多显示最近 20 个版本。'
-              : '还没有历史版本。',
-          );
-        } catch {
-          setItems([]);
-          setMessage('历史记录读取失败，请检查数据库迁移。');
-        }
+      onToggle={(e) => {
+        if (e.currentTarget.open) void load();
       }}
     >
       <summary>历史版本</summary>
@@ -56,6 +71,16 @@ export function RevisionDownloads({
           </li>
         ))}
       </ul>
+      {more && (
+        <button
+          type="button"
+          className="studio-secondary"
+          disabled={busy || loading}
+          onClick={() => void load(true)}
+        >
+          加载更早版本
+        </button>
+      )}
     </details>
   );
 }

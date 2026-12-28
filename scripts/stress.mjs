@@ -9,6 +9,7 @@ import { maxMarkdownBytes, readDraftSource } from '../lib/validation.mjs';
 import assert from 'node:assert/strict';
 const cases = {
   text: ['', 'a', ''],
+  bom: ['\uFEFF', 'x', ''],
   code: ['\x60\x60\x60js\n', 'let i=1;\n', '\n\x60\x60\x60'],
   table: ['|a|b|\n|-|-|\n', '|x|y|\n', ''],
   images: ['', '![a](/assets/riverside.jpg)\n', ''],
@@ -55,7 +56,7 @@ if (!name) {
   }
 } else {
   const [prefix, chunk, suffix] = cases[name];
-  const bytes = maxMarkdownBytes - prefix.length - suffix.length;
+  const bytes = maxMarkdownBytes - Buffer.byteLength(prefix) - Buffer.byteLength(suffix);
   const source =
     prefix + chunk.repeat(Math.floor(bytes / chunk.length)) + ' '.repeat(bytes % chunk.length) + suffix;
   const start = performance.now();
@@ -72,6 +73,7 @@ if (!name) {
         assert.equal(parsed.target, 'articles/stress');
         assert.ok(parsed.source === source, '50 MiB draft must round trip exactly');
         assert.ok(article.html.length >= bytes);
+        if (name === 'bom') assert.ok(article.html.startsWith('<p>x'));
         JSON.stringify({ html: article.html, markdown });
       },
     },

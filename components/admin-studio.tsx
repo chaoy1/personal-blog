@@ -1,60 +1,80 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { articlePath, displayDate, type ManagedPost } from '@/lib/content-types';
 
-type ProfileSummary = { title: string; excerpt: string; updatedAt?: string };
-import { StudioDropdown } from './studio-dropdown';
-type Snapshot = {
-  posts: ManagedPost[];
-  profile: ProfileSummary;
-  published: number;
-  archived: number;
-  latest?: string;
-  page: number;
-  matches: number;
-};
+import { useInventory, type Snapshot } from './use-inventory';
+import { StudioOverview } from './studio-overview';
+import { ArticleFilters } from './article-filters';
 type Props = { initial: Snapshot; warning: string };
 type View = 'posts' | 'about';
 type Notice = { text: string; error?: boolean; href?: string; label?: string };
-type SelectOption = { value: string; label: string };
 
-const pageSize = 10;
-import { maxMarkdownBytes, trailerAllowance } from '@/lib/validation.mjs';
-const visibilityOptions: SelectOption[] = [
-  { value: 'all', label: '全部状态' },
-  { value: 'published', label: '已发布' },
-  { value: 'archived', label: '已下架' },
-];
-const orderOptions: SelectOption[] = [
-  { value: 'recent', label: '最新发布' },
-  { value: 'oldest', label: '最早发布' },
-  { value: 'updated', label: '最近更新' },
-];
+import {
+  searchLimit,
+  sameVersion,
+  compareVersions,
+  maxMarkdownBytes,
+  trailerAllowance,
+} from '@/lib/validation.mjs';
 const download = (id?: string) =>
   '/api/admin/markdown?' + (id ? 'id=' + encodeURIComponent(id) : 'target=about');
 
 import { RevisionDownloads } from './revision-downloads';
-import { request, uploadDraft, publicationOperation } from '@/lib/studio-client';
+import {
+  PublicationPrompt,
+  pruneReceipts,
+  type PublicationOperation,
+  request,
+  uploadDraft,
+  publicationOperation,
+  type PublishResult,
+} from '@/lib/studio-client';
 export function AdminStudio({ initial, warning }: Props) {
+  const {
+    capacityWarning,
+    setSnapshot,
+    inventory,
+    about,
+    filter,
+    setFilter,
+    visibility,
+    setVisibility,
+    order,
+    setOrder,
+    setPage,
+    setReload,
+    listState,
+    setListState,
+    remote,
+    tooLong,
+    filtered,
+    archivedCount,
+    publishedCount,
+    total,
+    matches,
+    latest,
+    pageCount,
+    currentPage,
+    isFiltered,
+    query,
+    activeQuery,
+    refreshInventory,
+  } = useInventory(initial);
   const [view, setView] = useState<View>('posts');
-  const [snapshot, setSnapshot] = useState(initial);
-  const inventory = snapshot.posts;
-  const [about, setAbout] = useState(initial.profile);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [replacement, setReplacement] = useState<ManagedPost | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [ticket, setTicket] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState<PublicationPrompt | null>(null);
+  useEffect(pruneReceipts, []);
+  const [attempt, setAttempt] = useState<{
+    operation: PublicationOperation | null;
+    ticket: string | null;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [modalNotice, setModalNotice] = useState<Notice | null>(null);
-  const [filter, setFilter] = useState('');
-  const [visibility, setVisibility] = useState('all');
-  const [order, setOrder] = useState('recent');
-  const [page, setPage] = useState(1);
-  const [reload, setReload] = useState(0);
-  const [listState, setListState] = useState<'ready' | 'loading' | 'error'>('ready');
   const [confirmation, setConfirmation] = useState<ManagedPost | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLDivElement>(null);
@@ -71,38 +91,10 @@ export function AdminStudio({ initial, warning }: Props) {
     }
   }, [uploadOpen]);
 
-  const keyword = filter.trim().toLocaleLowerCase();
-  const remote =
-    initial.published + initial.archived > pageSize || snapshot.published + snapshot.archived > pageSize;
-  const filtered = remote
-    ? inventory
-    : inventory
-        .filter(
-          (post) =>
-            (visibility === 'all' || (visibility === 'archived') === Boolean(post.archivedAt)) &&
-            (post.title.toLocaleLowerCase().includes(keyword) ||
-              post.id.toLocaleLowerCase().includes(keyword)),
-        )
-        .sort((a, b) => {
-          const dateOrder =
-            order === 'updated'
-              ? Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
-              : order === 'oldest'
-                ? a.date.localeCompare(b.date)
-                : b.date.localeCompare(a.date);
-          return dateOrder || a.id.localeCompare(b.id);
-        });
-  const { archived: archivedCount, published: publishedCount } = snapshot;
-  const total = publishedCount + archivedCount;
-  const matches = remote ? snapshot.matches : filtered.length;
-  const latest = [snapshot.latest, about.updatedAt].filter(Boolean).sort().pop();
-  const pageCount = Math.max(1, Math.ceil(matches / pageSize));
-  const currentPage = remote ? snapshot.page : Math.min(page, pageCount);
-  const isFiltered = Boolean(keyword) || visibility !== 'all';
-
   function clearUpload() {
+    setPrompt(null);
     setFile(null);
-    setTicket(null);
+    setAttempt(null);
     setDragging(false);
     if (fileInput.current) fileInput.current.value = '';
   }
@@ -134,7 +126,7 @@ export function AdminStudio({ initial, warning }: Props) {
 
   function quickFilter(next: 'published' | 'archived') {
     if (view !== 'posts') navigate('posts');
-    setVisibility((current) => (current === next ? 'all' : next));
+    setVisibility((current) => (view === 'posts' && current === next ? 'all' : next));
     setPage(1);
   }
 
@@ -160,83 +152,88 @@ export function AdminStudio({ initial, warning }: Props) {
     }
   }
 
-  const query = remote
-    ? '?' + new URLSearchParams({ q: filter, status: visibility, order, page: String(page) })
-    : '';
-  const sequence = useRef(0);
-  const activeQuery = useRef(query);
-  useLayoutEffect(() => {
-    activeQuery.current = query;
-  }, [query]);
-  useEffect(() => {
-    if (!query) return;
-    setListState('loading');
-    const key = ++sequence.current;
-    const timer = setTimeout(() => {
-      request<Snapshot>('/api/admin/inventory' + query, undefined, 'GET')
-        .then((data) => {
-          if (key === sequence.current) {
-            setSnapshot(data);
-            setListState('ready');
-            if (remote && data.page !== page) setPage(data.page);
-          }
-        })
-        .catch(() => {
-          if (key === sequence.current) setListState('error');
-        });
-    }, 150);
-    return () => {
-      clearTimeout(timer);
-      sequence.current++;
-    };
-  }, [query, reload]);
-  async function refreshInventory(updateProfile = false) {
-    // The mutation may have started under an earlier search or page.
-    const currentQuery = activeQuery.current;
-    const key = ++sequence.current;
-    const data = await request<Snapshot>('/api/admin/inventory' + currentQuery, undefined, 'GET');
-    if (key === sequence.current && currentQuery === activeQuery.current) {
-      setSnapshot(data);
-      setListState('ready');
-      if (currentQuery) setPage(data.page);
-    }
-    if (updateProfile) setAbout(data.profile);
-  }
-
-  async function submit(event: FormEvent, target: 'articles' | 'about') {
+  async function submit(event: SyntheticEvent, target: 'articles' | 'about', choice?: 'resume' | 'new') {
     event.preventDefault();
     if (busy || !file || warning) return;
     const inModal = target === 'articles';
+    const expectedVersion = (inModal ? replacement?.updatedAt : about.updatedAt) ?? null;
     const report = inModal ? setModalNotice : setNotice;
     setBusy(true);
-    report({ text: '正在上传…' });
+    report({ text: choice === 'resume' ? '正在核对原发布结果…' : '正在上传…' });
     try {
-      const operation = inModal && !replacement ? await publicationOperation(file) : null;
-      let current = ticket;
-      if (!current) {
-        current = await uploadDraft(
-          file,
-          target,
-          inModal ? replacement?.id : undefined,
-          (inModal ? replacement?.updatedAt : about.updatedAt) ?? null,
-          operation?.id,
+      const operation =
+        attempt?.operation ??
+        (inModal && !replacement ? await publicationOperation(file, prompt, choice) : null);
+      let result: PublishResult;
+      if (operation?.verifyOnly) {
+        result = await request<PublishResult>(
+          '/api/admin/publish?verify=' + encodeURIComponent(operation.id),
+          undefined,
+          'GET',
         );
-        setTicket(current);
+        if (!result.replayed) throw new Error('核对结果不完整，请刷新清单。');
+      } else {
+        setPrompt(null);
+        // Keep an operation and its signed ticket together until the file changes.
+        let current = attempt?.ticket;
+        if (!current) {
+          setAttempt({ operation, ticket: null });
+          current = await uploadDraft(
+            file,
+            target,
+            inModal ? replacement?.id : undefined,
+            expectedVersion,
+            operation?.id,
+          );
+          setAttempt({ operation, ticket: current });
+        }
+        report({ text: '正在保存…' });
+        result = await request<PublishResult>('/api/admin/publish', { ticket: current });
       }
-      report({ text: '正在保存…' });
-      const result = await request<{ href: string; mediaCount: number }>('/api/admin/publish', {
-        ticket: current,
-      });
+      const expectedHref = target === 'about' ? '/about' : '/articles/' + (replacement?.id ?? operation?.id);
+      if (result.href !== expectedHref || (result.replayed && !operation))
+        throw new Error('返回的发布目标不符，请核对清单后重试。');
+      if (expectedVersion && compareVersions(result.updatedAt, expectedVersion) <= 0)
+        throw new Error('返回的发布版本不符，请刷新清单核对保存结果。');
       operation?.complete();
       const label = target === 'about' ? '查看介绍' : '查看文章';
-      const message = target === 'about' ? '介绍已更新' : replacement ? '文章已更新' : '文章已发布';
-      const wasArchived = Boolean(replacement?.archivedAt);
+      const message = result.replayed
+        ? result.archived
+          ? '此前已发布，文章现已下架，未重新发布。'
+          : result.edited
+            ? '此前已发布，文章已有更新，已保留最新内容。'
+            : '此前已发布，已核对原记录。'
+        : target === 'about'
+          ? '介绍已更新'
+          : replacement
+            ? '文章已更新'
+            : '文章已发布';
+      const wasArchived = result.replayed ? result.archived : Boolean(replacement?.archivedAt);
       clearUpload();
       setReplacement(null);
       setModalNotice(null);
       if (inModal) setUploadOpen(false);
       try {
-        await refreshInventory(target === 'about');
+        const articleId = target === 'articles' ? result.href.slice('/articles/'.length) : undefined;
+        const snapshot = await refreshInventory(target === 'about', articleId);
+        const saved = articleId ? snapshot.verified : snapshot.profile;
+        if (!saved || (articleId && snapshot.verified?.id !== articleId)) {
+          setNotice({ text: '已收到保存回执，暂时无法核对当前状态，请刷新清单。' });
+          return;
+        }
+        if (
+          !sameVersion(saved.updatedAt, result.updatedAt) ||
+          saved.title !== result.title ||
+          (articleId && Boolean(snapshot.verified?.archivedAt) !== wasArchived)
+        ) {
+          setNotice({
+            text:
+              articleId && snapshot.verified?.archivedAt
+                ? '保存后文章已被下架，请核对最新清单。'
+                : '保存后内容已再次变化，请核对最新清单。',
+          });
+          return;
+        }
         setNotice({
           text: message + (result.mediaCount ? ' · 已保存 ' + result.mediaCount + ' 张图片' : ''),
           ...(wasArchived ? {} : { href: result.href, label }),
@@ -245,7 +242,9 @@ export function AdminStudio({ initial, warning }: Props) {
         setNotice({ text: message + '，刷新页面可查看最新清单。' });
       }
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'INVALID_TICKET') setTicket(null);
+      if (error instanceof PublicationPrompt) setPrompt(error);
+      if (error instanceof Error && 'code' in error && error.code === 'INVALID_TICKET')
+        setAttempt((prev) => (prev ? { ...prev, ticket: null } : null));
       report({
         text:
           error instanceof TypeError
@@ -265,21 +264,39 @@ export function AdminStudio({ initial, warning }: Props) {
     const report = post ? setModalNotice : setNotice;
     setBusy(true);
     try {
-      await request('/api/admin/restore', {
-        target: post ? 'articles/' + post.id : 'about',
-        revision,
-        expectedVersion: post?.updatedAt ?? about.updatedAt,
-      });
+      const target = post ? 'articles/' + post.id : 'about';
+      const expectedVersion = post?.updatedAt ?? about.updatedAt;
+      const receipt = await request<{ target: string; revision: number; updatedAt: string; title: string }>(
+        '/api/admin/restore',
+        { target, revision, expectedVersion },
+      );
+      if (
+        receipt.target !== target ||
+        receipt.revision !== revision ||
+        !expectedVersion ||
+        Date.parse(receipt.updatedAt) <= Date.parse(expectedVersion)
+      )
+        throw new Error('恢复结果与所选版本不符，请刷新核对。');
       clearUpload();
       setReplacement(null);
       setUploadOpen(false);
       setModalNotice(null);
-      try {
-        await refreshInventory(!post);
-        setNotice({ text: '已恢复历史版本' });
-      } catch {
-        setNotice({ text: '已恢复历史版本，请刷新页面查看最新清单。' });
+      const latest = await refreshInventory(!post, post?.id).catch(() => null);
+      const saved = post ? latest?.verified : latest?.profile;
+      if (
+        !saved ||
+        (post && latest?.verified?.id !== post.id) ||
+        saved.title !== receipt.title ||
+        !sameVersion(saved.updatedAt, receipt.updatedAt)
+      ) {
+        setNotice({
+          text: '已收到恢复回执，暂时无法确认最新内容，请刷新清单核对。',
+          href: '/admin',
+          label: '刷新清单',
+        });
+        return;
       }
+      setNotice({ text: '已恢复历史版本' });
     } catch (error) {
       report({ text: error instanceof Error ? error.message : '恢复失败', error: true });
     } finally {
@@ -291,7 +308,7 @@ export function AdminStudio({ initial, warning }: Props) {
     setBusy(true);
     const archived = !post.archivedAt;
     try {
-      const result = await request<{ archivedAt: string | null; updatedAt: string }>(
+      const result = await request<{ id: string; archivedAt: string | null; updatedAt: string }>(
         '/api/admin/posts/status',
         {
           id: post.id,
@@ -299,12 +316,15 @@ export function AdminStudio({ initial, warning }: Props) {
           archived,
         },
       );
+      if (
+        result.id !== post.id ||
+        Boolean(result.archivedAt) !== archived ||
+        Date.parse(result.updatedAt) <= Date.parse(post.updatedAt) ||
+        (archived && result.archivedAt !== result.updatedAt)
+      )
+        throw new Error('返回的文章或状态不符，操作结果尚未确认，请核对清单。');
       const text = archived ? '文章已下架' : '文章已恢复发布';
-      if (activeQuery.current !== query) {
-        setReload((n) => n + 1);
-        setNotice({ text });
-        return;
-      }
+      const sameQuery = activeQuery.current === query;
       const delta = archived ? 1 : -1;
       const lastOnPage =
         remote &&
@@ -312,28 +332,34 @@ export function AdminStudio({ initial, warning }: Props) {
         (visibility === 'archived') !== archived &&
         currentPage > 1 &&
         inventory.length === 1;
-      setSnapshot((old) => {
-        const hidden = remote && visibility !== 'all' && (visibility === 'archived') !== archived;
-        return {
-          ...old,
-          latest: result.updatedAt,
-          published: old.published - delta,
-          archived: old.archived + delta,
-          matches: old.matches - Number(hidden),
-          posts: old.posts.flatMap((item) =>
-            item.id !== post.id ? [item] : hidden ? [] : [{ ...item, ...result }],
-          ),
-        };
-      });
-      if (lastOnPage) {
-        setPage(currentPage - 1);
-        setListState('loading');
-        setNotice({ text });
-        return;
-      }
+      if (sameQuery)
+        setSnapshot((old) => {
+          // The search may have returned to the same URL with a newer snapshot.
+          const current = old.posts.find((item) => item.id === post.id);
+          if (!current || !sameVersion(current.updatedAt, post.updatedAt)) return old;
+          const hidden = remote && visibility !== 'all' && (visibility === 'archived') !== archived;
+          return {
+            ...old,
+            latest: result.updatedAt,
+            published: old.published - delta,
+            archived: old.archived + delta,
+            matches: old.matches - Number(hidden),
+            posts: old.posts.flatMap((item) =>
+              item.id !== post.id ? [item] : hidden ? [] : [{ ...item, ...result }],
+            ),
+          };
+        });
+      if (lastOnPage && sameQuery) setListState('loading');
       try {
-        await refreshInventory();
-        setNotice({ text });
+        const { verified } = await refreshInventory(false, post.id);
+        if (
+          !verified ||
+          verified.id !== post.id ||
+          !sameVersion(verified.updatedAt, result.updatedAt) ||
+          !sameVersion(verified.archivedAt, result.archivedAt)
+        ) {
+          setNotice({ text: '文章状态已在其他窗口再次变化或无法确认，请核对最新清单。', error: true });
+        } else setNotice({ text });
       } catch {
         setNotice({ text: text + '，清单刷新失败，请刷新页面核对其他记录。' });
       }
@@ -375,46 +401,17 @@ export function AdminStudio({ initial, warning }: Props) {
       </header>
 
       <main className="studio-main">
-        <section className="studio-overview" aria-label="站点概览">
-          <div className="studio-heading">
-            <h1>内容管理</h1>
-            <p className="studio-connection" data-warning={warning ? '' : undefined}>
-              <span className="status-dot" aria-hidden="true" />
-              <span>{warning || '内容数据库已连接'}</span>
-            </p>
-          </div>
-          <dl className="studio-stats">
-            <div className="stat-item">
-              <button
-                type="button"
-                className="stat-button"
-                disabled={busy}
-                data-active={view === 'posts' && visibility === 'published' ? '' : undefined}
-                onClick={() => quickFilter('published')}
-              >
-                <dt>已发布</dt>
-                <dd>{publishedCount}</dd>
-              </button>
-            </div>
-            <div className="stat-item">
-              <button
-                type="button"
-                className="stat-button"
-                disabled={busy}
-                data-active={view === 'posts' && visibility === 'archived' ? '' : undefined}
-                onClick={() => quickFilter('archived')}
-              >
-                <dt>已下架</dt>
-                <dd>{archivedCount}</dd>
-              </button>
-            </div>
-            <div className="stat-item stat-static">
-              <dt>最近更新</dt>
-              <dd className="stat-date">{latest ? displayDate(latest.slice(0, 10)) : '—'}</dd>
-            </div>
-          </dl>
-        </section>
-
+        {capacityWarning && <p role="alert">{capacityWarning}</p>}
+        <StudioOverview
+          warning={warning}
+          busy={busy}
+          view={view}
+          visibility={visibility}
+          quickFilter={quickFilter}
+          publishedCount={publishedCount}
+          archivedCount={archivedCount}
+          latest={latest}
+        />
         <nav className="studio-tabs" aria-label="管理分区">
           <button
             type="button"
@@ -475,68 +472,15 @@ export function AdminStudio({ initial, warning }: Props) {
                   </button>
                 </div>
 
-                <div className="studio-filters">
-                  <div className="search-field">
-                    <svg className="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                      <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.6" />
-                      <path
-                        d="M13.2 13.2L16.5 16.5"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <input
-                      type="search"
-                      placeholder="搜索文章标题…"
-                      aria-label="搜索文章"
-                      value={filter}
-                      onChange={(event) => {
-                        setFilter(event.target.value);
-                        setPage(1);
-                      }}
-                    />
-                    {filter && (
-                      <button
-                        type="button"
-                        className="search-clear"
-                        aria-label="清空搜索"
-                        onClick={() => {
-                          setFilter('');
-                          setPage(1);
-                        }}
-                      >
-                        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                          <path
-                            d="M4.5 4.5l7 7M11.5 4.5l-7 7"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
-                  <StudioDropdown
-                    label="发布状态"
-                    value={visibility}
-                    options={visibilityOptions}
-                    onChange={(next) => {
-                      setVisibility(next);
-                      setPage(1);
-                    }}
-                  />
-                  <StudioDropdown
-                    label="文章排序"
-                    value={order}
-                    options={orderOptions}
-                    onChange={(next) => {
-                      setOrder(next);
-                      setPage(1);
-                    }}
-                  />
-                </div>
-
+                <ArticleFilters
+                  filter={filter}
+                  order={order}
+                  visibility={visibility}
+                  setPage={setPage}
+                  setFilter={setFilter}
+                  setOrder={setOrder}
+                  setVisibility={setVisibility}
+                />
                 <ul id="post-records" role="list">
                   {(remote && listState !== 'ready' ? [] : filtered).map((post, index) => (
                     <li
@@ -595,7 +539,11 @@ export function AdminStudio({ initial, warning }: Props) {
                   ))}
                 </ul>
 
-                {remote && listState !== 'ready' ? (
+                {tooLong ? (
+                  <div className="studio-empty" role="alert">
+                    搜索关键词最多 {searchLimit} 个字符，请缩短后重试。
+                  </div>
+                ) : remote && listState !== 'ready' ? (
                   <div className="studio-empty" role="status">
                     {listState === 'loading' ? (
                       '正在读取清单…'
@@ -863,29 +811,62 @@ export function AdminStudio({ initial, warning }: Props) {
               </span>
             </label>
 
-            <div className="dialog-actions">
-              {file && (
+            {prompt ? (
+              <div className="dialog-actions" style={{ flexWrap: 'wrap' }}>
                 <button
-                  className="studio-ghost"
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    clearUpload();
-                    setModalNotice(null);
-                  }}
+                  className="studio-secondary"
+                  onClick={(event) => submit(event, 'articles', 'resume')}
                 >
-                  移除文件
+                  核对原发布结果
                 </button>
-              )}
-              <div className="dialog-actions-end">
-                <button className="studio-secondary" type="button" disabled={busy} onClick={closeUploadModal}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="studio-secondary"
+                  onClick={(event) => submit(event, 'articles', 'new')}
+                >
+                  放弃旧记录并新建
+                </button>
+                <button type="button" disabled={busy} className="studio-ghost" onClick={closeUploadModal}>
                   取消
                 </button>
-                <button className="studio-primary" type="submit" disabled={busy || !file || Boolean(warning)}>
-                  {replacement ? '更新文章' : '发布文章'}
-                </button>
               </div>
-            </div>
+            ) : (
+              <div className="dialog-actions">
+                {file && (
+                  <button
+                    className="studio-ghost"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      clearUpload();
+                      setModalNotice(null);
+                    }}
+                  >
+                    移除文件
+                  </button>
+                )}
+                <div className="dialog-actions-end">
+                  <button
+                    className="studio-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={closeUploadModal}
+                  >
+                    取消
+                  </button>
+                  <button
+                    className="studio-primary"
+                    type="submit"
+                    disabled={busy || !file || Boolean(warning)}
+                  >
+                    {replacement ? '更新文章' : '发布文章'}
+                  </button>
+                </div>
+              </div>
+            )}
           </form>
         )}
       </dialog>

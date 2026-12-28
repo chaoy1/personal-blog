@@ -1,17 +1,19 @@
 import { AdminStudio } from '@/components/admin-studio';
 import { LoginForm } from '@/components/admin-login';
-import { isAdmin } from '@/lib/admin-server';
+import { authorizeRead } from '@/lib/admin-server';
 import { database, inventory, profileTitle, profileIntro } from '@/lib/content';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: '内容管理', robots: { index: false, follow: false } };
 export default async function Admin() {
-  if (!(await isAdmin()))
+  const denied = await authorizeRead();
+  if (denied?.status === 503) return <main role="alert">会话服务暂不可用，请稍后刷新重试。</main>;
+  if (denied)
     return (
       <>
         <link rel="stylesheet" href="/styles/about.css" />
         <main className="admin-modal active">
           <div className="admin-modal-content">
-            <LoginForm />
+            <LoginForm otpRequired={Boolean(process.env.ADMIN_TOTP_SECRET)} />
           </div>
         </main>
       </>

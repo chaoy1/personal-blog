@@ -1,28 +1,16 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { sectionId } from '@/lib/content-types';
 
 export type TocItem = { id: string; label: string };
 
 export function ReadingTools({ initialItems = [] }: { initialItems?: TocItem[] }) {
-  const [items, setItems] = useState<TocItem[]>(initialItems);
+  // The server computes both the semantic label and the matching heading ID.
+  const items = initialItems;
   const [active, setActive] = useState('');
   const progressRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const headings = [...document.querySelectorAll<HTMLHeadingElement>('.article-content h2')];
-    headings.forEach((heading, index) => {
-      if (!heading.id) heading.id = sectionId(heading.textContent ?? '', index);
-    });
-    const next = headings
-      .map((heading) => ({ id: heading.id, label: heading.textContent?.trim() ?? '' }))
-      .filter((item) => item.label);
-    setItems((prev) =>
-      prev.length === next.length &&
-      prev.every((item, i) => item.id === next[i].id && item.label === next[i].label)
-        ? prev
-        : next,
-    );
     if (location.hash && headings.length) {
       let decoded = '';
       try {
@@ -70,7 +58,9 @@ export function ReadingTools({ initialItems = [] }: { initialItems?: TocItem[] }
       button.className = 'code-copy-btn';
       button.textContent = '复制';
       button.setAttribute('aria-label', '复制代码');
-      const text = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+      const copy = pre.querySelector('br') ? (pre.cloneNode(true) as HTMLPreElement) : pre;
+      for (const br of copy.querySelectorAll('br')) br.replaceWith('\n');
+      const text = copy.textContent ?? '';
       button.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(text);

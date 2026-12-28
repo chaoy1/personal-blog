@@ -29,7 +29,16 @@ async function createSupabaseFixture() {
   const objects = new Map();
   const tickets = new Map();
   const stats = { writes: 0 };
+  let sessionUnavailable = false;
+  let beforeWrite;
+  let nextReply;
+  let omitted;
+  let rowLimit = Infinity;
+  let truncateTable;
+  let skipRevision = false;
   let failWrites = false,
+    emptyAck = false,
+    failReadback = false,
     base;
   const json = (res, status, data, headers = {}) =>
     res.writeHead(status, { 'Content-Type': 'application/json', ...headers }).end(JSON.stringify(data));
@@ -55,13 +64,39 @@ async function createSupabaseFixture() {
           const result = await db.query('select public.zhishi_check_login_limit($1) as allowed', [p_key]);
           return json(res, 200, result.rows[0].allowed);
         }
+        if (route === '/rest/v1/rpc/zhishi_consume_totp') {
+          const { p_step } = JSON.parse(bytes);
+          return json(res, 200, (await db.query('select zhishi_consume_totp($1) ok', [p_step])).rows[0].ok);
+        }
+        if (route === '/rest/v1/rpc/zhishi_revision_capacity')
+          return json(res, 200, stats.revisionBytes ?? 1024);
         if (route === '/rest/v1/rpc/zhishi_session') {
+          if (sessionUnavailable) return json(res, 503, { code: '57000' });
           const { p_hash, p_revoke } = JSON.parse(bytes);
           return json(
             res,
             200,
             (await db.query('select public.zhishi_session($1,$2) as ok', [p_hash, p_revoke])).rows[0].ok,
           );
+        }
+        if (route === '/rest/v1/rpc/zhishi_read_post') {
+          const { p_slug, p_page } = JSON.parse(bytes);
+          const { rows } = await db.query('select to_jsonb(p) as post from zhishi_read_post($1,$2) p', [
+            p_slug,
+            p_page,
+          ]);
+          const posts = rows.map((r) => r.post);
+          if (omitted?.table === 'zhishi_read_post' && posts.length) {
+            delete posts[0][omitted.field];
+            omitted = undefined;
+          }
+          if (stats.readSizes) stats.readSizes.push(posts[0]?.html?.length);
+          const total = posts.length;
+          if (truncateTable === 'zhishi_read_post') {
+            posts.length = 0;
+            truncateTable = undefined;
+          }
+          return json(res, 200, posts, { 'Content-Range': (posts.length ? '0-0/' : '*/') + total });
         }
         if (route === '/rest/v1/rpc/zhishi_inventory') {
           const { p_search, p_status, p_order, p_page } = JSON.parse(bytes);
@@ -79,7 +114,9 @@ async function createSupabaseFixture() {
           );
         }
         const table = route.slice('/rest/v1/'.length);
-        if (!['zhishi_posts', 'zhishi_profile', 'zhishi_revisions'].includes(table))
+        if (
+          !['zhishi_posts', 'zhishi_profile', 'zhishi_revisions', 'zhishi_revision_metadata'].includes(table)
+        )
           return json(res, 404, { message: 'missing table' });
         const where = [];
         const parameters = [];
@@ -88,11 +125,23 @@ async function createSupabaseFixture() {
             parameters.push(value.slice(3));
             where.push(key + '=$' + parameters.length);
           }
+          if (key === 'id' && value.startsWith('lt.')) {
+            parameters.push(value.slice(3));
+            where.push('id < $' + parameters.length);
+          }
+          if (key === 'updated_at' && value.startsWith('gte.')) {
+            parameters.push(value.slice(4));
+            where.push('updated_at >= $' + parameters.length);
+          }
           if (key === 'archived_at' && value === 'is.null') where.push('archived_at is null');
           if (key === 'archived_at' && value.startsWith('not.is.')) where.push('archived_at is not null');
         }
         const clause = where.length ? ' where ' + where.join(' and ') : '';
         if (req.method === 'GET') {
+          if (failReadback && !emptyAck && table === 'zhishi_posts') {
+            failReadback = false;
+            return json(res, 400, { message: 'readback unavailable', code: 'fixture' });
+          }
           const total = (await db.query('select count(*)::int as count from ' + table + clause, parameters))
             .rows[0].count;
           const selection = url.searchParams.get('select') ?? '*';
@@ -104,14 +153,26 @@ async function createSupabaseFixture() {
               ' order by ' +
               order
                 .split(',')
-                .map((value) => value.split('.')[0] + (value.endsWith('.desc') ? ' desc' : ' asc'))
+                .map((value) => value.split('.')[0] + (value.includes('.desc') ? ' desc nulls last' : ' asc'))
                 .join(',');
           }
           const offset = Number(url.searchParams.get('offset') ?? 0),
-            limit = Number(url.searchParams.get('limit') ?? 1000);
+            limit = Math.min(rowLimit, Number(url.searchParams.get('limit') ?? 1000));
           if (offset > total) return json(res, 416, { code: 'PGRST103' });
           sql += ' limit ' + limit + ' offset ' + offset;
           const rows = (await db.query(sql, parameters)).rows;
+          if (table === truncateTable) {
+            rows.length = 0;
+            truncateTable = undefined;
+          }
+          if (skipRevision && table === 'zhishi_revisions' && rows.length > 1) {
+            rows.splice(1, 1);
+            skipRevision = false;
+          }
+          if (omitted?.table === table && rows.length && Object.hasOwn(rows[0], omitted.field)) {
+            delete rows[0][omitted.field];
+            omitted = undefined;
+          }
           for (const row of rows)
             if (row.published_on instanceof Date)
               row.published_on = row.published_on.toISOString().slice(0, 10);
@@ -125,6 +186,7 @@ async function createSupabaseFixture() {
         const values = Object.values(body);
         const keys = Object.keys(body);
         if (!keys.every((key) => /^[a-z_]+$/.test(key))) return json(res, 400, {});
+        if (beforeWrite) await beforeWrite(body);
         let result;
         if (req.method === 'POST')
           result = await db.query(
@@ -148,6 +210,17 @@ async function createSupabaseFixture() {
           );
         } else return json(res, 405, {});
         stats.writes++;
+        if (nextReply !== undefined) {
+          const reply = nextReply;
+          nextReply = undefined;
+          if (reply === 'truncated-json')
+            return res.writeHead(200, { 'Content-Type': 'application/json' }).end('[{"write_id":');
+          return json(res, 200, reply);
+        }
+        if (emptyAck) {
+          emptyAck = false;
+          return res.writeHead(201).end();
+        }
         return json(res, 200, result.rows);
       }
       const signed = '/storage/v1/object/upload/sign/';
@@ -194,6 +267,31 @@ async function createSupabaseFixture() {
     db,
     objects,
     stats,
+    setRowLimit: (limit) => {
+      rowLimit = limit;
+    },
+    truncateNextRead: (table) => {
+      truncateTable = table;
+    },
+    skipNextRevision: () => {
+      skipRevision = true;
+    },
+    omitNextField: (table, field) => {
+      omitted = { table, field };
+    },
+    setSessionUnavailable: (value) => {
+      sessionUnavailable = value;
+    },
+    setBeforeWrite: (fn) => {
+      beforeWrite = fn;
+    },
+    nextWriteReply: (value) => {
+      nextReply = value;
+    },
+    omitNextWriteResponse: (failCheck = false) => {
+      failReadback = failCheck;
+      emptyAck = true;
+    },
     setFailWrites: (value) => {
       failWrites = value;
     },

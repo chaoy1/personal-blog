@@ -1,4 +1,6 @@
+import { diagnose } from './workload.mjs';
 import 'server-only';
+import { adminKey } from './admin-keys.mjs';
 import { cookies } from 'next/headers';
 import { database } from './content';
 import { createHash, createHmac } from 'node:crypto';
@@ -8,7 +10,7 @@ import { cookieName, isSameOrigin, verifyPassword, verifySession } from './auth.
 const localRevocations = new Map<string, number>();
 export async function checkSession(revoke = false, issued?: string) {
   const token = issued ?? (await cookies()).get(cookieName)?.value ?? '';
-  if (!verifySession(token, process.env.ADMIN_PASSWORD ?? '')) return false;
+  if (!token || !process.env.ADMIN_PASSWORD || !verifySession(token, adminKey('session'))) return false;
   const hash = createHash('sha256').update(token).digest('hex');
   const db = database();
   if (!db) {
@@ -17,15 +19,16 @@ export async function checkSession(revoke = false, issued?: string) {
     return !localRevocations.has(hash);
   }
   const { data, error } = await db.rpc('zhishi_session', { p_hash: hash, p_revoke: revoke });
-  if (error || typeof data !== 'boolean') throw new Error('会话服务暂不可用，请检查迁移');
+  if (error) throw error;
+  if (typeof data !== 'boolean') throw new Error('会话服务暂不可用，请检查迁移');
   return data;
 }
-export async function isAdmin() {
+export async function authorizeRead() {
   try {
-    return await checkSession();
-  } catch {
-    console.error('Session check unavailable');
-    return false;
+    return (await checkSession()) ? null : respond({ error: '请重新登录后台' }, 401);
+  } catch (error) {
+    diagnose('session', error);
+    return respond({ error: '会话服务暂不可用，请稍后重试' }, 503);
   }
 }
 export function respond(body: object, status = 200) {
@@ -33,8 +36,7 @@ export function respond(body: object, status = 200) {
 }
 export async function authorizeWrite(request: Request) {
   if (!isSameOrigin(request)) return respond({ error: '请求来源不正确' }, 403);
-  if (!(await isAdmin())) return respond({ error: '请重新登录后台' }, 401);
-  return null;
+  return authorizeRead();
 }
 export async function readSmallJson(request: Request) {
   const reader = request.body?.getReader();
@@ -66,7 +68,7 @@ export type Upload = {
   sourceVersion?: string | null;
 };
 function mac(payload: string) {
-  return createHmac('sha256', process.env.ADMIN_PASSWORD!)
+  return createHmac('sha256', adminKey('upload'))
     .update('zhishi-upload-v1.' + payload)
     .digest('base64url');
 }

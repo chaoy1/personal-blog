@@ -15,3 +15,11 @@
 *.key
 .DS_Store
 Thumbs.db
+# Private revision exports, maintenance manifests and local credentials
+*.jsonl
+*.jsonl.gz
+*.jsonl.gz.enc
+*.enc
+reviewed.json
+**/.env.*
+!/.env.example

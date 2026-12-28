@@ -1,6 +1,7 @@
 import { listPosts } from '@/lib/content';
 import { articlePath } from '@/lib/content-types';
 import { siteUrl } from '@/lib/site';
+import { diagnose } from '@/lib/workload.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,9 @@ function escapeXml(value: string) {
 
 export async function GET() {
   const base = siteUrl();
-  const { posts } = await listPosts(30);
+  const result = await listPosts(30).catch((error) => diagnose('feed', error));
+  if (!result) return new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  const { posts } = result;
   const items = posts
     .map((post) => {
       const link = base + articlePath(post.id);

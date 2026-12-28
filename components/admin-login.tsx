@@ -2,14 +2,17 @@
 import { useEffect, useRef, useState } from 'react';
 
 export function LoginForm({
+  otpRequired = false,
   close,
   lifecycle,
 }: {
+  otpRequired?: boolean;
   close?: () => void;
   lifecycle?: { cancelled: boolean; busy: (value: boolean) => void; failure: () => void };
 }) {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const otp = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     input.current?.focus();
@@ -26,15 +29,20 @@ export function LoginForm({
         try {
           const response = await fetch('/api/admin/session', {
             method: 'POST',
+            signal: AbortSignal.timeout(45000),
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password }),
+            body: JSON.stringify({ password, otp: otp.current?.value }),
           });
           if (!response.ok && lifecycle?.cancelled) return;
           if (!response.ok) throw new Error((await response.json()).error ?? '登录失败');
           if (lifecycle?.cancelled) {
             // A cancelled fetch may already have set a cookie. Wait for the
             // response and revoke the newly issued session before allowing a retry.
-            if (!(await fetch('/api/admin/session', { method: 'DELETE' })).ok) lifecycle.failure();
+            if (
+              !(await fetch('/api/admin/session', { method: 'DELETE', signal: AbortSignal.timeout(30000) }))
+                .ok
+            )
+              lifecycle.failure();
             return;
           }
           location.assign('/admin');
@@ -43,7 +51,13 @@ export function LoginForm({
             lifecycle.failure();
             return;
           }
-          setError(error instanceof Error ? error.message : '登录失败');
+          setError(
+            error instanceof Error && error.name === 'TimeoutError'
+              ? '登录超时，请刷新后核对登录状态。'
+              : error instanceof Error
+                ? error.message
+                : '登录失败',
+          );
           setPending(false);
         } finally {
           lifecycle?.busy(false);
@@ -65,6 +79,22 @@ export function LoginForm({
           required
         />
       </div>
+      {otpRequired && (
+        <div className="admin-modal-input-group">
+          <input
+            className="admin-modal-input"
+            ref={otp}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            aria-label="动态验证码"
+            placeholder="6 位动态验证码"
+            autoComplete="one-time-code"
+            required
+          />
+        </div>
+      )}
       {error && (
         <p className="admin-login-error" role="alert">
           {error}
@@ -92,7 +122,7 @@ export function LoginForm({
     </form>
   );
 }
-export function AboutLogin() {
+export function AboutLogin({ otpRequired = false }: { otpRequired?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -144,7 +174,7 @@ export function AboutLogin() {
             <button type="button" className="admin-modal-close" aria-label="关闭" onClick={close}>
               ×
             </button>
-            <LoginForm close={close} lifecycle={lifecycle.current} />
+            <LoginForm otpRequired={otpRequired} close={close} lifecycle={lifecycle.current} />
           </div>
         </dialog>
       )}

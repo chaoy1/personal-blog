@@ -1,8 +1,12 @@
+import { requestContext, diagnose } from '@/lib/workload.mjs';
 import { randomUUID } from 'node:crypto';
 import { authorizeWrite, readSmallJson, respond, signUpload, type Upload } from '@/lib/admin-server';
 import { database, draftsBucket, editSnapshot } from '@/lib/content';
 import { validateUpload, sameVersion } from '@/lib/validation.mjs';
 export async function POST(request: Request) {
+  return requestContext('uploads.POST', () => handlePOST(request));
+}
+async function handlePOST(request: Request) {
   const denied = await authorizeWrite(request);
   if (denied) return denied;
   try {
@@ -50,7 +54,7 @@ export async function POST(request: Request) {
     const path = randomUUID() + '/content.md';
     const { data, error } = await db.storage.from(draftsBucket).createSignedUploadUrl(path);
     if (error) {
-      console.error('create upload URL');
+      diagnose('sign', error);
       return respond({ error: '无法准备上传，请检查 Storage bucket 是否已创建' }, 503);
     }
     const upload: Upload = {
@@ -61,7 +65,7 @@ export async function POST(request: Request) {
     };
     return respond({ signedUrl: data.signedUrl, ticket: signUpload(upload) });
   } catch (error) {
-    console.error('Prepare Markdown upload');
+    diagnose('prepare', error);
     return respond({ error: '无法准备上传，请检查 Supabase 配置' }, 503);
   }
 }
